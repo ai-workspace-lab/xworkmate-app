@@ -41,12 +41,14 @@ jobs:
         with:
           node-version: '24'
       - name: Install distro dependencies
+        working-directory: dsh-distro
         run: |
           corepack enable
-          pnpm -C dsh-distro install --frozen-lockfile
+          corepack pnpm install --frozen-lockfile
       - name: Check distro plugins and profile
+        working-directory: dsh-distro
         run: |
-          pnpm -C dsh-distro run build
-          pnpm -C dsh-distro run typecheck
-          pnpm -C dsh-distro run test
-          node dsh-distro/scripts/verify-distro.mjs
+          corepack pnpm run build
+          corepack pnpm run typecheck
+          corepack pnpm run test
+          node scripts/verify-distro.mjs
