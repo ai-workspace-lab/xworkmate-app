@@ -1,10 +1,50 @@
 ![XWorkmate App promotional poster](./assets/product.png)
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-2ea44f.svg)](./LICENSE) [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B.svg?logo=flutter&logoColor=white)](https://flutter.dev/) [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2.svg?logo=dart&logoColor=white)](https://dart.dev/) [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20iOS-111827.svg)](./README.md)
+[![License](https://img.shields.io/badge/license-Apache--2.0-2ea44f.svg)](./LICENSE) [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B.svg?logo=flutter&logoColor=white)](https://flutter.dev/) [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2.svg?logo=dart&logoColor=white)](https://dart.dev/) [![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-111827.svg)](https://github.com/ai-workspace-lab/deepseek-harness) [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20iOS-111827.svg)](./README.md)
 
 # xworkmate-app
 
-Flutter-based AI workspace shell for running assistant threads with local and remote gateway task execution via ACP bridge.
+> 好用的 AI 生产力工具，不是把所有功能硬焊进一个 App，而是站在活跃的插件内核上，把身份、内网、模型、记忆、连接器和工程规范拧成一套开箱即用、又能自由生长的发行版。
+
+XWorkmate is an AI workspace distribution built around the **DeepSeek Harness (`dsh@0.2.2-rc.5`) Distribution** (`dsh-distro/`) hosted by a cross-platform **Flutter thin shell** (`lib/shell/`).
+
+## 📦 项目主仓库与下载地址
+
+- XWorkmate 主仓库：https://github.com/ai-workspace-lab/xworkmate-app
+- DSH 发行版重构分支：https://github.com/ai-workspace-lab/xworkmate-app/tree/feat/dsh-distro-fusion
+- GitHub Releases 下载页：https://github.com/ai-workspace-lab/xworkmate-app/releases
+- 官方下载中心：https://console.svc.plus/download
+- 官网入口：https://www.svc.plus
+
+## 🧩 核心内核与生态插件仓库
+
+- DeepSeek Harness 内核镜像（0.2.2-rc.5）：https://github.com/ai-workspace-lab/deepseek-harness
+- 独立可选插件 · 工作台数据统计看板：https://github.com/ai-workspace-lab/dsh-workbench-analytics
+- 内置零信任远程互联 · XConnect-One：https://github.com/ai-workspace-xstream/xconnect-one
+- 远端 MCP & Cloud/DevOps 连接器：https://github.com/ai-workspace-lab/dsh-connectors
+- NVIDIA NIM 云模型插件：https://github.com/ai-workspace-lab/dsh-nvidia-cloud-provider
+- Antigravity ACP 子代理插件：https://github.com/ai-workspace-lab/dsh-subagent-antigravity
+- 更多镜像插件组织主页：https://github.com/ai-workspace-lab
+
+## 📚 完整架构与踩坑参考文档（6 篇）
+
+- XWorkmate DSH 发行版工程参考全集：https://github.com/ai-workspace-services/knowledge/tree/main/docs/reference/xworkmate-dsh-distro
+
+## Architecture
+
+XWorkmate separates the native desktop/mobile container from the AI workspace runtime:
+
+**Flutter Thin Shell (`lib/shell/`) → DSH Runtime Supervisor (`dsh_runtime_supervisor.dart`) → XWorkmate DSH Distribution (`dsh-distro/`, `dsh@0.2.2-rc.5` + Cordis `~4.1.0`) → Built-in & Optional Ecosystem Plugins**
+
+- **Flutter Thin Shell (`lib/main.dart`, `lib/shell/`)**:
+  - `XWorkmateShellApp` (`shell_app.dart`) and `shell_webview_page.dart` host the web workspace UI inside a native shell with `native_bridge.dart` and enterprise HTTP overrides (`lib/runtime/enterprise_http_overrides.dart`).
+  - `dsh_runtime_supervisor.dart` supervises the local Node.js (`>=24.0.0`) DSH runtime lifecycle, profile bootstrapping, and health/port coordination while preserving user-installed plugins.
+- **XWorkmate DSH Distribution (`dsh-distro/`)**:
+  - Manifest-driven distribution defined in [`dsh-distro/distro.manifest.json`](./dsh-distro/distro.manifest.json) on top of DeepSeek Harness (`dsh@0.2.2-rc.5`).
+  - **Distro Layer (`distroPlugins`)**: `dsh-svcplus-account` (unified account/auth via `accounts.svc.plus`), `dsh-bridge-connector` (`bridge.svc.plus`), `xworkmate-ui-brand`, `xworkmate-ui-layout`, and `xworkmate-ui-home`.
+  - **Built-in & Bundle Ecosystem (`defaultPlugins`)**: `dsh-xconnect-one` (zero-trust networking), `dsh-connectors` (remote MCP & Cloud/DevOps connectors), `dsh-nvidia-cloud-provider`, `dsh-ollama-cloud-provider`, `dsh-subagent-antigravity`, `dsh-subagent-claude-code`, `dsh-browser-use-bundle`, `dsh-cua-bundle`, `dsh-client-ui-task-board`, `dsh-agent-teams`, `ds-harness-remote`, `dsh-better-sidebar`, `dsh-chat-import`, `dsh-deja`, and `dsh-market`.
+
+See [docs/architecture/](./docs/architecture/) for additional architecture and protocol documentation.
 
 ## Development TL;DR
 
@@ -18,25 +58,10 @@ Flutter-based AI workspace shell for running assistant threads with local and re
 - `cherry-pick/*` goes from `release/*` to `main`.
 - Secret leaks: revoke first, then rewrite history.
 
-## Architecture
-
-Single product execution path: **Flutter → GoTaskServiceClient → xworkmate-bridge → OpenClaw Gateway → Work/Code workers**
-
-See [docs/architecture/](./docs/architecture/) for the full architecture documentation.
-
-## Dependencies
-
-| Repository | Role |
-| --- | --- |
-| [xworkmate-bridge](https://github.com/x-evor/xworkmate-bridge) | Go-based ACP control plane and bridge backend |
-| [xworkspace-core-skills](https://github.com/x-evor/xworkspace-core-skills) | Core skill bundles (pptx, docx, xlsx, pdf, image, browser automation) |
-| [openclaw-multi-session-plugins](https://github.com/x-evor/openclaw-multi-session-plugins) | OpenClaw Gateway multi-session plugin runtime |
-| [playbooks](https://github.com/x-evor/playbooks) | Deployment playbooks and infrastructure automation |
-
 ## Quick Start
 
 ```bash
-git clone https://github.com/x-evor/xworkmate-app.git
+git clone https://github.com/ai-workspace-lab/xworkmate-app.git
 cd xworkmate-app
 flutter pub get
 flutter analyze
@@ -44,7 +69,16 @@ flutter test
 flutter run -d macos
 ```
 
-For local development, keep `xworkmate-bridge` checked out alongside `xworkmate-app`, or set `XWORKMATE_BRIDGE_DIR` explicitly before building.
+To build and verify the `dsh-distro` workspace (requires Node.js `>=24.0.0` and `pnpm`):
+
+```bash
+cd dsh-distro
+pnpm install
+pnpm run build
+pnpm run typecheck
+pnpm run test
+pnpm run verify:distro
+```
 
 ## macOS (Xcode)
 
@@ -77,41 +111,14 @@ curl -sfL https://install.svc.plus/xworkmate-app | bash -
 
 | Platform | Download |
 | --- | --- |
-| macOS | [Latest Release](https://github.com/x-evor/xworkmate-app/releases/latest) |
-| Windows | [Latest Release](https://github.com/x-evor/xworkmate-app/releases/latest) |
-| Linux | [Latest Release](https://github.com/x-evor/xworkmate-app/releases/latest) |
-| iOS | [Latest Release](https://github.com/x-evor/xworkmate-app/releases/latest) |
-| Android | [Latest Release](https://github.com/x-evor/xworkmate-app/releases/latest) |
+| macOS | [Latest Release](https://github.com/ai-workspace-lab/xworkmate-app/releases/latest) |
+| Windows | [Latest Release](https://github.com/ai-workspace-lab/xworkmate-app/releases/latest) |
+| Linux | [Latest Release](https://github.com/ai-workspace-lab/xworkmate-app/releases/latest) |
+| iOS | [Latest Release](https://github.com/ai-workspace-lab/xworkmate-app/releases/latest) |
+| Android | [Latest Release](https://github.com/ai-workspace-lab/xworkmate-app/releases/latest) |
+| Official Download Center | [console.svc.plus/download](https://console.svc.plus/download) |
 
-## Learn More
-
-- [Architecture Overview](./docs/architecture/README.md)
-- [Core Integration Test Cases](./docs/cases/README.md)
-- [Cross-Repo Task State Workflow](./docs/architecture/cross-repo-task-state-workflow.md)
-- [CHANGELOG](./CHANGELOG.md)
-
-## Run Chat, Work, Coding and AutoBot
-
-Keep the existing desktop layout and mobile shell. Choose Chat, Work, Coding or AutoBot in
-the original desktop Gateway chip position or the mobile configuration mode chip.
-All product requests follow App → authenticated Bridge → OpenClaw Gateway.
-Connect the App to the managed Bridge endpoint with the account-managed secure
-credential; the Bridge routes to OpenClaw. The Gateway deployment must configure
-its central provider as `xworkmate`, expose that provider through `models.list`,
-with a central model. Only live `xworkmate/<model>` catalog entries
-are selectable for product execution. The App sends no provider credentials to
-workers. Every product turn and new AutoBot schedule explicitly sends one validated
-catalog ref. An empty catalog blocks submission and AutoBot creation; no unverified
-Gateway default or local model preset is used. Existing AutoBot jobs retain their own
-configured models when paused or inspected.
-
-Work uses the Gateway's DSH ACP worker and Coding uses the pinned OpenCode v2
-worker. Existing task progress, stop/recovery, file list and previews remain in
-place. `code.diff`/`.patch`, `tests.log` and JSON test reports are rendered as
-actual task artifacts. Exporting a report does not itself mean tests passed.
-AutoBot selection opens scheduled-task management and uses real server-side cron creation, pause,
-execution history and deletion. Notifications use configured Gateway channels
-with explicit recipients; native APNs/FCM push is not implemented here.
+## Local Verification & Platform Notes
 
 For local verification, use the repository Flutter toolchain:
 
@@ -126,15 +133,16 @@ flutter build ios --simulator --debug
 python3 test/scripts/android_release_signing_test.py
 ```
 
-The iOS project includes a CocoaPods fallback for plugins that do not yet use
-Swift Package Manager. Its deployment target stays 15.5. Release APK/AAB builds
-require a complete upload-keystore contract; the release script and Gradle
-reject missing signing rather than emitting a debug-signed release. Use a debug
-APK for local checks. Apple signing, Play signing, privacy/review submissions
-and deployed worker/model integration are separate acceptance gates. This local
-implementation is not evidence of App Store or Google Play approval.
+The iOS project includes a CocoaPods fallback for plugins that do not yet use Swift Package Manager. Its deployment target stays 15.5. Release APK/AAB builds require a complete upload-keystore contract; the release script and Gradle reject missing signing rather than emitting a debug-signed release. Use a debug APK for local checks. Apple signing, Play signing, privacy/review submissions and deployed worker/model integration are separate acceptance gates. This local implementation is not evidence of App Store or Google Play approval.
 
-The desktop/mobile composer has no Provider or Gateway/Agent route choice.
-OpenClaw is the fixed execution provider behind Bridge. Central model selection
-remains in existing settings/catalog controls; removing Provider does not remove
-model configuration or introduce a direct vendor/OAuth route.
+## Learn More
+
+- [DSH Distribution Manifest](./dsh-distro/distro.manifest.json)
+- [Architecture Overview](./docs/architecture/README.md)
+- [Core Integration Test Cases](./docs/cases/README.md)
+- [Cross-Repo Task State Workflow](./docs/architecture/cross-repo-task-state-workflow.md)
+- [CHANGELOG](./CHANGELOG.md)
+
+---
+
+如果你也在把自己的 AI 工具从“玩具”改造成真正能天天扛活的“生产力工作台”，欢迎点个 Star、提 Issue 或直接一起交流！
