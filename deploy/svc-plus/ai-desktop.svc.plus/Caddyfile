@@ -1,0 +1,45 @@
+# Caddyfile for ai-desktop.svc.plus
+# Terminates HTTPS for WebRTC signaling, human Web UI, CUA desktop APIs, and device registration.
+# WebRTC media flows directly over UDP (XRD_UDP_PORT_MIN..XRD_UDP_PORT_MAX), bypassing HTTP reverse proxy.
+
+{$AI_DESKTOP_DOMAIN:ai-desktop.svc.plus} {
+	tls {$ACME_EMAIL:ops@svc.plus}
+
+	# Public liveness & OpenAPI schema
+	handle /healthz {
+		reverse_proxy xworkmate-remote-desktop:8090
+	}
+
+	handle /api/v1/openapi.json {
+		reverse_proxy xworkmate-remote-desktop:8090
+	}
+
+	# CUA Computer-Use APIs (/api/v1/desktop/*) and DSH Remote device registration (/api/v1/devices/register)
+	# Note: upstream enforces strict Bearer auth (cookie-only xc_session rejected on agent APIs).
+	handle /api/v1/desktop/* {
+		reverse_proxy xworkmate-remote-desktop:8090 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	handle /api/v1/devices* {
+		reverse_proxy xworkmate-remote-desktop:8090 {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# WebRTC Session signaling (/api/v1/session*), Accounts SSO (/api/v1/auth/*), and Human Web UI (/)
+	handle {
+		reverse_proxy xworkmate-remote-desktop:8090 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}

@@ -1,4 +1,4 @@
-/** XWorkmate navigation, workbench panels, and the session terminal entry. */
+/** XWorkmate navigation, Bot Team panel, and the session terminal entry. */
 import { createElement, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -17,7 +17,7 @@ interface CordisClientContext {
 }
 
 const LAYOUT_INJECTED_CSS = `
-.xw-workbench-panel, .xw-bot-team-panel {
+.xw-bot-team-panel {
   padding: calc(16px + var(--dsh-frame-top-clearance, 0px)) 24px 24px;
   background: var(--xw-canvas-bg, #FFFFFF);
   color: var(--xw-text-primary, #1C1B1F);
@@ -77,29 +77,13 @@ const LAYOUT_INJECTED_CSS = `
 }
 `
 
-function NavigationIcon({ size = 16, kind }: { size?: number; kind: 'workbench' | 'bot-team' }): ReactElement {
+function BotTeamIcon({ size = 16 }: { size?: number }): ReactElement {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor"
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {kind === 'workbench' ? (
-        <><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M2 6h12m-7 0v7" /></>
-      ) : (
-        <><rect x="2.5" y="5" width="11" height="8.5" rx="2.5" /><path d="M8 2.5V5M5.75 9v1m4.5-1v1M1 9h1.5m11 0H15" /></>
-      )}
+      <rect x="2.5" y="5" width="11" height="8.5" rx="2.5" />
+      <path d="M8 2.5V5M5.75 9v1m4.5-1v1M1 9h1.5m11 0H15" />
     </svg>
-  )
-}
-
-function WorkbenchPanel(): ReactElement {
-  return (
-    <section className="xw-workbench-panel" data-xw-panel="workbench">
-      <div className="xw-panel-card">
-        <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600 }}>工作台 · Workbench</h2>
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--xw-text-secondary, #667085)' }}>
-          XWorkmate 统一工作区与任务看板入口（兼容 @linxin666/dsh-client-ui-task-board）。
-        </p>
-      </div>
-    </section>
   )
 }
 
@@ -228,10 +212,6 @@ export function apply(ctx: CordisClientContext): void {
   }
 
   ctx.slots.inject('main', () =>
-    ctx.slots.register({ name: 'main', key: 'workbench' }, () => createElement(WorkbenchPanel)),
-  )
-
-  ctx.slots.inject('main', () =>
     ctx.slots.register(
       { name: 'main', key: 'bot-team' },
       () => createElement(BotTeamPanel, { onOpenAgentTeams: openAgentTeams }),
@@ -240,15 +220,8 @@ export function apply(ctx: CordisClientContext): void {
 
   ctx.slots.inject('sidebar.panellist', () =>
     ctx.slots.register(
-      { name: 'sidebar.panellist', id: 'workbench', order: 1, label: () => '工作台' },
-      ({ size }: { size?: number }) => <NavigationIcon size={size} kind="workbench" />,
-    ),
-  )
-
-  ctx.slots.inject('sidebar.panellist', () =>
-    ctx.slots.register(
       { name: 'sidebar.panellist', id: 'bot-team', order: 5, label: () => 'Bot 团队' },
-      ({ size }: { size?: number }) => <NavigationIcon size={size} kind="bot-team" />,
+      ({ size }: { size?: number }) => <BotTeamIcon size={size} />,
     ),
   )
 

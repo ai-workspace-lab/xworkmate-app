@@ -1,0 +1,85 @@
+# Standalone decoupled Docker Compose stack for ai-desktop.svc.plus (xworkmate-remote-desktop)
+# Includes Xvfb + GStreamer H.264 WebRTC server and Caddy TLS edge proxy.
+
+services:
+  xworkmate-remote-desktop:
+    image: ${AI_DESKTOP_IMAGE:-ghcr.io/ai-workspace-lab/xworkmate-remote-desktop:latest}
+    container_name: ai-desktop-svc-plus
+    restart: unless-stopped
+    shm_size: "1gb"
+    environment:
+      XRD_LISTEN: ${XRD_LISTEN:-0.0.0.0:8090}
+      XRD_DISPLAY: ${XRD_DISPLAY:-:1}
+      XRD_WIDTH: ${XRD_WIDTH:-1280}
+      XRD_HEIGHT: ${XRD_HEIGHT:-720}
+      XRD_FPS: ${XRD_FPS:-30}
+      XRD_BITRATE: ${XRD_BITRATE:-2000}
+      XRD_CAPTURE_TOOL: ${XRD_CAPTURE_TOOL:-gstreamer}
+      XRD_USE_GPU: ${XRD_USE_GPU:-false}
+      XRD_UDP_PORT_MIN: ${XRD_UDP_PORT_MIN:-50000}
+      XRD_UDP_PORT_MAX: ${XRD_UDP_PORT_MAX:-50050}
+      XRD_NAT1TO1_IP: ${XRD_NAT1TO1_IP:?XRD_NAT1TO1_IP must be set to the host public IP}
+      XRD_ICE_SERVERS: ${XRD_ICE_SERVERS:-}
+      XRD_RTP_PORT: ${XRD_RTP_PORT:-5004}
+      XRD_TOKEN_FILE: ${XRD_TOKEN_FILE:-/run/secrets/xrd_token}
+      XRD_ACCOUNTS_URL: ${XRD_ACCOUNTS_URL:-https://accounts.svc.plus}
+      XRD_LOGIN_URL: ${XRD_LOGIN_URL:-https://accounts.svc.plus/login}
+      XRD_ALLOWED_EMAILS: ${XRD_ALLOWED_EMAILS:-}
+      XRD_ALLOWED_ROLES: ${XRD_ALLOWED_ROLES:-}
+      XRD_AUTH_CACHE_TTL: ${XRD_AUTH_CACHE_TTL:-60s}
+    volumes:
+      - ${XRD_TOKEN_HOST_FILE:-./secrets/xrd_token}:${XRD_TOKEN_FILE:-/run/secrets/xrd_token}:ro
+      - ai_desktop_home:/home/desktop
+    expose:
+      - "8090"
+    ports:
+      # Local-only HTTP bind behind Caddy TLS proxy
+      - "${XRD_LISTEN_IP:-127.0.0.1}:${XRD_HTTP_PORT:-8090}:8090"
+      # Direct WebRTC ICE/RTP UDP media ports (keep range tight ~50 ports when using Docker userland proxy,
+      # or switch to network_mode: host on Linux VPS if a wider UDP range is required).
+      - "${XRD_UDP_PORT_MIN:-50000}-${XRD_UDP_PORT_MAX:-50050}:${XRD_UDP_PORT_MIN:-50000}-${XRD_UDP_PORT_MAX:-50050}/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8090/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - ai_desktop_net
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.8-alpine}
+    container_name: ai-desktop-svc-plus-caddy
+    restart: unless-stopped
+    environment:
+      AI_DESKTOP_DOMAIN: ${AI_DESKTOP_DOMAIN:-ai-desktop.svc.plus}
+      ACME_EMAIL: ${ACME_EMAIL:-ops@svc.plus}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ai_desktop_caddy_data:/data
+      - ai_desktop_caddy_config:/config
+    depends_on:
+      xworkmate-remote-desktop:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - ai_desktop_net
+
+networks:
+  ai_desktop_net:
+    name: ai_desktop_svc_plus_net
+    driver: bridge
+
+volumes:
+  ai_desktop_home:
+  ai_desktop_caddy_data:
+  ai_desktop_caddy_config:

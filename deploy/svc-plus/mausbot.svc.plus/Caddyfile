@@ -1,0 +1,48 @@
+# Caddyfile auth-proxy for mausbot.svc.plus (OpenMausBot)
+# Protects OpenMausBot API (/api/*), WebSocket (/ws), and UI (/) behind accounts.svc.plus.
+# Never expose OpenMausBot port 3100 directly to public interfaces.
+
+{$MAUSBOT_DOMAIN:mausbot.svc.plus} {
+	tls {$ACME_EMAIL:ops@svc.plus}
+
+	# 1. Public unauthenticated health probe (no bot state or credentials exposed)
+	handle /healthz {
+		reverse_proxy openmausbot:3100 {
+			rewrite /healthz
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# 2. Protected Bot API, WebSocket (/ws), and UI behind accounts.svc.plus auth boundary
+	handle {
+		# Strip client-supplied identity headers to prevent spoofing
+		request_header -X-Account-User-Id
+		request_header -X-Account-Email
+		request_header -X-Account-Tenant-Id
+		request_header -X-MausBot-Proxy-Token
+
+		# Validate Bearer token or xc_session cookie via accounts.svc.plus
+		forward_auth {$ACCOUNTS_BASE_URL:https://accounts.svc.plus} {
+			uri {$ACCOUNTS_FORWARD_AUTH_URI:/api/auth/xworkmate/profile/sync}
+			copy_headers X-Account-User-Id X-Account-Email X-Account-Tenant-Id
+			header_up Authorization {http.request.header.Authorization}
+			header_up Cookie {http.request.header.Cookie}
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Uri {uri}
+
+			@unauthorized status 401 403
+			handle_response @unauthorized {
+				header Content-Type application/json
+				respond "{\"error\":{\"code\":\"accounts_auth_required\",\"message\":\"Valid accounts.svc.plus authentication is required\"}}" 401
+			}
+		}
+
+		reverse_proxy openmausbot:3100 {
+			flush_interval -1
+			header_up X-MausBot-Proxy-Token {$MAUSBOT_INTERNAL_API_TOKEN}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}

@@ -1,0 +1,50 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: bridge-healthz-rewrite
+  namespace: xworkmate-prod
+spec:
+  replacePath:
+    path: /
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: bridge-svc-plus
+  namespace: xworkmate-prod
+  labels:
+    app.kubernetes.io/name: xworkmate-bridge
+    app.kubernetes.io/part-of: xworkmate-svc-plus
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    # Public liveness probe endpoint (/healthz -> bridge root /)
+    - match: Host(`bridge.svc.plus`) && Path(`/healthz`)
+      kind: Rule
+      priority: 300
+      middlewares:
+        - name: bridge-healthz-rewrite
+          namespace: xworkmate-prod
+      services:
+        - name: xworkmate-bridge
+          namespace: xworkmate-prod
+          port: 80
+    # Explicitly block legacy direct provider routes (/acp-server/*)
+    - match: Host(`bridge.svc.plus`) && PathPrefix(`/acp-server`)
+      kind: Rule
+      priority: 250
+      services:
+        - name: xworkmate-bridge
+          namespace: xworkmate-prod
+          port: 80
+    # Canonical ACP WebSocket (/acp), JSON-RPC HTTP (/acp/rpc), /api/ping, /api/v1/*
+    - match: Host(`bridge.svc.plus`) && (Path(`/acp`) || Path(`/acp/rpc`) || Path(`/api/ping`) || PathPrefix(`/api/v1`) || PathPrefix(`/artifacts`) || Path(`/`))
+      kind: Rule
+      priority: 100
+      services:
+        - name: xworkmate-bridge
+          namespace: xworkmate-prod
+          port: 80
+  tls:
+    secretName: bridge-svc-plus-tls

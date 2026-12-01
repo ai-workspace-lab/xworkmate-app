@@ -1,0 +1,72 @@
+# Standalone decoupled Docker Compose stack for bridge.svc.plus (xworkmate-bridge)
+
+services:
+  xworkmate-bridge:
+    image: ${BRIDGE_IMAGE:-ghcr.io/ai-workspace-lab/xworkmate-bridge:latest}
+    container_name: bridge-svc-plus
+    restart: unless-stopped
+    command: ["serve", "--listen", "${ACP_LISTEN_ADDR:-0.0.0.0:8787}"]
+    environment:
+      ACP_LISTEN_ADDR: ${ACP_LISTEN_ADDR:-0.0.0.0:8787}
+      ACP_ALLOWED_ORIGINS: ${ACP_ALLOWED_ORIGINS:-https://xworkmate.svc.plus,https://console.svc.plus}
+      BRIDGE_ACCOUNTS_INTROSPECTION_URL: ${BRIDGE_ACCOUNTS_INTROSPECTION_URL:-https://accounts.svc.plus/api/internal/bridge/credentials/introspect}
+      BRIDGE_ACCOUNTS_SESSION_API_URL: ${BRIDGE_ACCOUNTS_SESSION_API_URL:-https://accounts.svc.plus}
+      BRIDGE_ACCOUNTS_SERVICE_TOKEN: ${BRIDGE_ACCOUNTS_SERVICE_TOKEN:-}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+      AI_WORKSPACE_AUTH_TOKEN: ${AI_WORKSPACE_AUTH_TOKEN:-}
+      BRIDGE_AUTH_TOKEN: ${BRIDGE_AUTH_TOKEN:-}
+      BRIDGE_REVIEW_AUTH_TOKEN: ${BRIDGE_REVIEW_AUTH_TOKEN:-}
+      BRIDGE_ROUTER_TYPE: ${BRIDGE_ROUTER_TYPE:-dsh}
+      BRIDGE_DSH_HARNESS_URL: ${BRIDGE_DSH_HARNESS_URL:-}
+      BRIDGE_DS_BOT_URL: ${BRIDGE_DS_BOT_URL:-}
+      BRIDGE_QMD_INGEST_API_URL: ${BRIDGE_QMD_INGEST_API_URL:-}
+      BRIDGE_QMD_INGEST_TOKEN: ${BRIDGE_QMD_INGEST_TOKEN:-}
+      BRIDGE_QMD_MCP_TOKEN: ${BRIDGE_QMD_MCP_TOKEN:-}
+    expose:
+      - "8787"
+    ports:
+      - "${BRIDGE_LISTEN_IP:-127.0.0.1}:${BRIDGE_PORT:-8787}:8787"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8787/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - bridge_net
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.8-alpine}
+    container_name: bridge-svc-plus-caddy
+    restart: unless-stopped
+    environment:
+      BRIDGE_DOMAIN: ${BRIDGE_DOMAIN:-bridge.svc.plus}
+      ACME_EMAIL: ${ACME_EMAIL:-ops@svc.plus}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - bridge_caddy_data:/data
+      - bridge_caddy_config:/config
+    depends_on:
+      xworkmate-bridge:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - bridge_net
+
+networks:
+  bridge_net:
+    name: bridge_svc_plus_net
+    driver: bridge
+
+volumes:
+  bridge_caddy_data:
+  bridge_caddy_config:

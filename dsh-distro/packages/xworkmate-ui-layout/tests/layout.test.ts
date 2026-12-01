@@ -29,11 +29,13 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
   it('opens a bottom terminal using the composer slot’s session identity', () => {
     const openTab = vi.fn()
     const slots = new Set<string>()
+    const registered: Record<string, unknown>[] = []
     const context: Parameters<typeof apply>[0] = {
       slots: {
         inject: (_name, mount) => mount(),
         register: (options) => {
           slots.add(String(options.name))
+          registered.push(options)
           return () => undefined
         },
       },
@@ -47,6 +49,8 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
     apply(context)
     expect(slots.has('conversation.session.header.utilities')).toBe(false)
     expect(slots.has('conversation.hero.frame')).toBe(true)
+    expect(registered.some((opts) => opts.name === 'main' && opts.key === 'workbench')).toBe(false)
+    expect(registered.some((opts) => opts.name === 'sidebar.panellist' && opts.id === 'workbench')).toBe(false)
     const button = SessionTerminalButton({ ctx: context, sessionId: 'current-session' })!.props.children
     button.props.onClick()
     expect(openTab).toHaveBeenCalledWith({ type: 'terminal-bottom', target: 'bottom' }, { sessionId: 'current-session' })

@@ -1,0 +1,72 @@
+# Standalone decoupled Docker Compose stack for mausbot.svc.plus (OpenMausBot)
+# Upstream project: https://github.com/milind-soni/OpenMausBot
+# OpenMausBot is strictly internal to mausbot_net and fronted by Caddy accounts.svc.plus auth-proxy.
+
+services:
+  openmausbot:
+    image: ${MAUSBOT_IMAGE:-ghcr.io/ai-workspace-lab/openmausbot:latest}
+    container_name: mausbot-svc-plus-core
+    restart: unless-stopped
+    environment:
+      PORT: ${MAUSBOT_PORT:-3100}
+      HOST: "0.0.0.0"
+      MAUSBOT_PUBLIC_URL: ${MAUSBOT_PUBLIC_URL:-https://mausbot.svc.plus}
+      MAUSBOT_ALLOWED_ORIGINS: ${MAUSBOT_ALLOWED_ORIGINS:-https://xworkmate.svc.plus,https://console.svc.plus}
+      MAUSBOT_INTERNAL_API_TOKEN: ${MAUSBOT_INTERNAL_API_TOKEN:?MAUSBOT_INTERNAL_API_TOKEN is required}
+      MAUSBOT_SESSION_SIGNING_SECRET: ${MAUSBOT_SESSION_SIGNING_SECRET:?MAUSBOT_SESSION_SIGNING_SECRET is required}
+      MAUSBOT_TRUST_PROXY_IDENTITY: "true"
+      MAUSBOT_DATA_DIR: /var/lib/openmausbot
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://ai-gateway.svc.plus/v1}
+      LLM_API_KEY: ${LLM_API_KEY:?LLM_API_KEY is required}
+      MAUSBOT_DEFAULT_MODEL: ${MAUSBOT_DEFAULT_MODEL:-deepseek-chat}
+    expose:
+      - "3100"
+    volumes:
+      - ${MAUSBOT_DATA_DIR:-./data/mausbot}:/var/lib/openmausbot
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/healthz >/dev/null 2>&1 || curl -fsS http://127.0.0.1:3100/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - mausbot_net
+
+  caddy-auth-proxy:
+    image: ${CADDY_IMAGE:-caddy:2.8-alpine}
+    container_name: mausbot-svc-plus-proxy
+    restart: unless-stopped
+    environment:
+      MAUSBOT_DOMAIN: ${MAUSBOT_DOMAIN:-mausbot.svc.plus}
+      ACME_EMAIL: ${ACME_EMAIL:-ops@svc.plus}
+      ACCOUNTS_BASE_URL: ${ACCOUNTS_BASE_URL:-https://accounts.svc.plus}
+      ACCOUNTS_FORWARD_AUTH_URI: ${ACCOUNTS_FORWARD_AUTH_URI:-/api/auth/xworkmate/profile/sync}
+      MAUSBOT_INTERNAL_API_TOKEN: ${MAUSBOT_INTERNAL_API_TOKEN:?MAUSBOT_INTERNAL_API_TOKEN is required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - mausbot_caddy_data:/data
+      - mausbot_caddy_config:/config
+    depends_on:
+      openmausbot:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - mausbot_net
+
+networks:
+  mausbot_net:
+    name: mausbot_svc_plus_net
+    driver: bridge
+
+volumes:
+  mausbot_caddy_data:
+  mausbot_caddy_config:

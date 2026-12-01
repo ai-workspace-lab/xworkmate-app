@@ -1,0 +1,33 @@
+# Caddyfile for bridge.svc.plus
+# Terminates TLS and exposes /healthz, /acp (WebSocket), /acp/rpc, and /api/*.
+# Explicitly blocks /acp-server/* provider direct paths.
+
+{$BRIDGE_DOMAIN:bridge.svc.plus} {
+	tls {$ACME_EMAIL:ops@svc.plus}
+
+	# Unauthenticated edge health check (proxies to bridge root / or returns 200 if upstream alive)
+	handle /healthz {
+		rewrite * /
+		reverse_proxy xworkmate-bridge:8787 {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# Explicitly disable legacy provider direct paths per ADR
+	handle /acp-server/* {
+		respond "{\"error\":{\"code\":\"PROVIDER_DIRECT_PATH_DISABLED\",\"message\":\"use /acp or /acp/rpc\"}}" 410 {
+			close
+		}
+	}
+
+	# Main ACP WebSocket (/acp), JSON-RPC HTTP (/acp/rpc), /api/ping, /api/v1/*
+	handle {
+		reverse_proxy xworkmate-bridge:8787 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}
