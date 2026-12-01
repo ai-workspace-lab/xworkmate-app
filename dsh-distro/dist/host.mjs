@@ -19,9 +19,12 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
+  readFileSync,
   readlinkSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -63,6 +66,110 @@ function parseArgs(argv) {
   return opts
 }
 
+function ensureSymlink(target, linkPath) {
+  try {
+    const st = lstatSync(linkPath)
+    if (st.isSymbolicLink() && readlinkSync(linkPath) === target) {
+      return
+    }
+    rmSync(linkPath, { recursive: true, force: true })
+  } catch {
+    // Missing path, create below.
+  }
+  symlinkSync(target, linkPath, process.platform === 'win32' ? 'junction' : 'dir')
+}
+
+function syncProfilePackageJson(bundledPkgPath, targetPkgPath) {
+  const bundledPkg = JSON.parse(readFileSync(bundledPkgPath, 'utf8'))
+  if (!existsSync(targetPkgPath)) {
+    copyFileSync(bundledPkgPath, targetPkgPath)
+    return
+  }
+
+  let existingPkg = null
+  try {
+    existingPkg = JSON.parse(readFileSync(targetPkgPath, 'utf8'))
+  } catch {
+    copyFileSync(bundledPkgPath, targetPkgPath)
+    return
+  }
+
+  const bundledDeps = bundledPkg.dependencies && typeof bundledPkg.dependencies === 'object'
+    ? bundledPkg.dependencies
+    : {}
+  const existingDeps = existingPkg.dependencies && typeof existingPkg.dependencies === 'object'
+    ? existingPkg.dependencies
+    : {}
+  const extraDeps = {}
+  for (const [key, val] of Object.entries(existingDeps)) {
+    if (!Object.hasOwn(bundledDeps, key)) {
+      extraDeps[key] = val
+    }
+  }
+
+  const bundledBundles = Array.isArray(bundledPkg?.dsh?.profile?.bundles)
+    ? bundledPkg.dsh.profile.bundles
+    : []
+  const existingBundles = Array.isArray(existingPkg?.dsh?.profile?.bundles)
+    ? existingPkg.dsh.profile.bundles
+    : []
+  const mergedBundles = [...bundledBundles]
+  for (const b of existingBundles) {
+    if (typeof b === 'string' && !mergedBundles.includes(b)) {
+      mergedBundles.push(b)
+    }
+  }
+
+  const mergedPkg = {
+    ...bundledPkg,
+    dependencies: {
+      ...bundledDeps,
+      ...extraDeps,
+    },
+    dsh: {
+      ...(bundledPkg.dsh ?? {}),
+      profile: {
+        ...(bundledPkg.dsh?.profile ?? {}),
+        bundles: mergedBundles,
+      },
+    },
+  }
+  writeFileSync(targetPkgPath, JSON.stringify(mergedPkg, null, 2) + '\n', 'utf8')
+}
+
+function syncProfileNodeModules(bundledNodeModules, targetNodeModules) {
+  try {
+    const st = lstatSync(targetNodeModules)
+    if (st.isSymbolicLink()) {
+      rmSync(targetNodeModules, { recursive: true, force: true })
+    }
+  } catch {
+    // Missing directory, create below.
+  }
+  mkdirSync(targetNodeModules, { recursive: true })
+
+  for (const entry of readdirSync(bundledNodeModules, { withFileTypes: true })) {
+    const srcEntry = join(bundledNodeModules, entry.name)
+    const dstEntry = join(targetNodeModules, entry.name)
+    if (entry.name.startsWith('@') && entry.isDirectory()) {
+      try {
+        const dstStat = lstatSync(dstEntry)
+        if (dstStat.isSymbolicLink()) {
+          rmSync(dstEntry, { recursive: true, force: true })
+        }
+      } catch {
+        // Missing scope directory.
+      }
+      mkdirSync(dstEntry, { recursive: true })
+      for (const scoped of readdirSync(srcEntry, { withFileTypes: true })) {
+        ensureSymlink(join(srcEntry, scoped.name), join(dstEntry, scoped.name))
+      }
+    } else {
+      ensureSymlink(srcEntry, dstEntry)
+    }
+  }
+}
+
 function ensureProfileBootReady(dshHome, profileName) {
   const bundledProfileDir = join(RUNTIME_DIR, 'profile')
   const bundledPkgJson = join(bundledProfileDir, 'package.json')
@@ -78,9 +185,9 @@ function ensureProfileBootReady(dshHome, profileName) {
   const targetProfileDir = join(dshHome, 'profiles', profileName)
   mkdirSync(targetProfileDir, { recursive: true })
 
-  // Keep profile dependency closure and compatibility rules synchronized with
-  // the shipped app version, while preserving user-modified cordis.patch.yml.
-  copyFileSync(bundledPkgJson, join(targetProfileDir, 'package.json'))
+  // Keep bundled dependency closure synchronized while preserving user-installed
+  // optional plugins in package.json, node_modules, and cordis.patch.yml.
+  syncProfilePackageJson(bundledPkgJson, join(targetProfileDir, 'package.json'))
   if (existsSync(bundledCordisYml)) {
     copyFileSync(bundledCordisYml, join(targetProfileDir, 'cordis.yml'))
   }
@@ -92,21 +199,7 @@ function ensureProfileBootReady(dshHome, profileName) {
     copyFileSync(bundledPatchYml, targetPatchYml)
   }
 
-  const targetNodeModules = join(targetProfileDir, 'node_modules')
-  let needsLink = true
-  try {
-    const st = lstatSync(targetNodeModules)
-    if (st.isSymbolicLink() && readlinkSync(targetNodeModules) === bundledNodeModules) {
-      needsLink = false
-    } else {
-      rmSync(targetNodeModules, { recursive: true, force: true })
-    }
-  } catch {
-    needsLink = true
-  }
-  if (needsLink) {
-    symlinkSync(bundledNodeModules, targetNodeModules, process.platform === 'win32' ? 'junction' : 'dir')
-  }
+  syncProfileNodeModules(bundledNodeModules, join(targetProfileDir, 'node_modules'))
   return targetProfileDir
 }
 

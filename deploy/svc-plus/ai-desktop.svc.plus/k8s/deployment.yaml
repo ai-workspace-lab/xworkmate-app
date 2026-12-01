@@ -1,0 +1,144 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: xworkmate-remote-desktop
+  namespace: xworkmate-prod
+  labels:
+    app.kubernetes.io/name: xworkmate-remote-desktop
+    app.kubernetes.io/part-of: xworkmate-svc-plus
+    app.kubernetes.io/component: ai-desktop
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # X11 display state & fixed UDP port binding require Recreate strategy on single-node scheduling
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: xworkmate-remote-desktop
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: xworkmate-remote-desktop
+        app.kubernetes.io/part-of: xworkmate-svc-plus
+        app.kubernetes.io/component: ai-desktop
+    spec:
+      automountServiceAccountToken: false
+      # UDP WebRTC Media Notes:
+      # Pion WebRTC binds UDP ports in [XRD_UDP_PORT_MIN, XRD_UDP_PORT_MAX] (50000-50050) and advertises
+      # XRD_NAT1TO1_IP in ICE host candidates. On K3s single/edge desktop nodes, either:
+      #   (A) Set hostNetwork: true + dnsPolicy: ClusterFirstWithHostNet (recommended when dedicating a desktop node), OR
+      #   (B) Keep pod networking and expose UDP via a dedicated LoadBalancer/NodePort Service with externalTrafficPolicy: Local
+      #       (see service.yaml).
+      containers:
+        - name: xworkmate-remote-desktop
+          image: ghcr.io/ai-workspace-lab/xworkmate-remote-desktop:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8090
+              protocol: TCP
+            - name: webrtc-udp-50000
+              containerPort: 50000
+              protocol: UDP
+          env:
+            - name: XRD_LISTEN
+              value: "0.0.0.0:8090"
+            - name: XRD_DISPLAY
+              value: ":1"
+            - name: XRD_WIDTH
+              value: "1280"
+            - name: XRD_HEIGHT
+              value: "720"
+            - name: XRD_FPS
+              value: "30"
+            - name: XRD_BITRATE
+              value: "2000"
+            - name: XRD_CAPTURE_TOOL
+              value: "gstreamer"
+            - name: XRD_USE_GPU
+              value: "false"
+            - name: XRD_UDP_PORT_MIN
+              value: "50000"
+            - name: XRD_UDP_PORT_MAX
+              value: "50050"
+            - name: XRD_RTP_PORT
+              value: "5004"
+            - name: XRD_TOKEN_FILE
+              value: "/var/run/secrets/xrd/token"
+            - name: XRD_ACCOUNTS_URL
+              value: "https://accounts.svc.plus"
+            - name: XRD_LOGIN_URL
+              value: "https://accounts.svc.plus/login"
+            - name: XRD_AUTH_CACHE_TTL
+              value: "60s"
+            # Populate node/public IP & optional TURN servers from ConfigMap or Vault-synced Secret
+            - name: XRD_NAT1TO1_IP
+              valueFrom:
+                secretKeyRef:
+                  name: ai-desktop-svc-plus-secrets
+                  key: XRD_NAT1TO1_IP
+            - name: XRD_ICE_SERVERS
+              valueFrom:
+                secretKeyRef:
+                  name: ai-desktop-svc-plus-secrets
+                  key: XRD_ICE_SERVERS
+                  optional: true
+            - name: XRD_ALLOWED_EMAILS
+              valueFrom:
+                secretKeyRef:
+                  name: ai-desktop-svc-plus-secrets
+                  key: XRD_ALLOWED_EMAILS
+                  optional: true
+            - name: XRD_ALLOWED_ROLES
+              valueFrom:
+                secretKeyRef:
+                  name: ai-desktop-svc-plus-secrets
+                  key: XRD_ALLOWED_ROLES
+                  optional: true
+          volumeMounts:
+            - name: xrd-token
+              mountPath: /var/run/secrets/xrd
+              readOnly: true
+            - name: dshm
+              mountPath: /dev/shm
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: 2000m
+              memory: 4Gi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 3
+      volumes:
+        - name: xrd-token
+          secret:
+            secretName: ai-desktop-svc-plus-secrets
+            defaultMode: 0400
+            items:
+              - key: XRD_TOKEN
+                path: token
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi

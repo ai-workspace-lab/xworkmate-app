@@ -1,0 +1,68 @@
+# Traefik ForwardAuth + IngressRoute for mausbot.svc.plus
+# Enforces accounts.svc.plus auth boundary before traffic reaches openmausbot.
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: mausbot-strip-identity-headers
+  namespace: xworkmate-prod
+spec:
+  headers:
+    customRequestHeaders:
+      X-Account-User-Id: ""
+      X-Account-Email: ""
+      X-Account-Tenant-Id: ""
+      X-MausBot-Proxy-Token: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: mausbot-accounts-forward-auth
+  namespace: xworkmate-prod
+spec:
+  forwardAuth:
+    address: "http://web-saas-accounts.web-saas-prod.svc.cluster.local:80/api/auth/xworkmate/profile/sync"
+    trustForwardHeader: false
+    authRequestHeaders:
+      - Authorization
+      - Cookie
+    authResponseHeaders:
+      - X-Account-User-Id
+      - X-Account-Email
+      - X-Account-Tenant-Id
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: mausbot-svc-plus
+  namespace: xworkmate-prod
+  labels:
+    app.kubernetes.io/name: openmausbot
+    app.kubernetes.io/part-of: xworkmate-svc-plus
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    # Public liveness probe endpoint
+    - match: Host(`mausbot.svc.plus`) && Path(`/healthz`)
+      kind: Rule
+      priority: 300
+      services:
+        - name: openmausbot
+          namespace: xworkmate-prod
+          port: 80
+    # Protected Bot REST API (/api/*), WebSocket (/ws), and UI (/) behind accounts.svc.plus
+    - match: Host(`mausbot.svc.plus`) && (PathPrefix(`/api`) || Path(`/ws`) || PathPrefix(`/`))
+      kind: Rule
+      priority: 100
+      middlewares:
+        - name: mausbot-strip-identity-headers
+          namespace: xworkmate-prod
+        - name: mausbot-accounts-forward-auth
+          namespace: xworkmate-prod
+      services:
+        - name: openmausbot
+          namespace: xworkmate-prod
+          port: 80
+  tls:
+    secretName: mausbot-svc-plus-tls

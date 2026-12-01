@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: xworkmate-remote-desktop
+  namespace: xworkmate-prod
+  labels:
+    app.kubernetes.io/name: xworkmate-remote-desktop
+    app.kubernetes.io/part-of: xworkmate-svc-plus
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: xworkmate-remote-desktop
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+# WebRTC Media UDP Service Notes:
+# Kubernetes Ingress/Traefik HTTPS routes only carry signaling (/api/v1/session*),
+# CUA APIs (/api/v1/desktop/*), and device registration (/api/v1/devices/register).
+# WebRTC media requires direct UDP reachability matching XRD_UDP_PORT_MIN..XRD_UDP_PORT_MAX
+# and XRD_NAT1TO1_IP.
+#
+# In production on K3s:
+#   - Either enable hostNetwork: true on the dedicated AI Desktop pod and open
+#     UDP 50000-50050 on the host firewall, OR
+#   - Expose UDP ports explicitly via a NodePort/LoadBalancer Service with
+#     externalTrafficPolicy: Local (plus TURN fallback in XRD_ICE_SERVERS for
+#     symmetric-NAT clients).
+apiVersion: v1
+kind: Service
+metadata:
+  name: xworkmate-remote-desktop-webrtc-udp
+  namespace: xworkmate-prod
+  labels:
+    app.kubernetes.io/name: xworkmate-remote-desktop
+    app.kubernetes.io/part-of: xworkmate-svc-plus
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: xworkmate-remote-desktop
+  ports:
+    # Representative anchor ports; expand or use hostNetwork / K3s Klipper ranges
+    # to cover the full XRD_UDP_PORT_MIN..XRD_UDP_PORT_MAX allocation.
+    - name: webrtc-udp-50000
+      port: 50000
+      targetPort: 50000
+      protocol: UDP

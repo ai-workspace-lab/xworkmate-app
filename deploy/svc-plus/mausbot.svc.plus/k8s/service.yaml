@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: openmausbot
+  namespace: xworkmate-prod
+  labels:
+    app.kubernetes.io/name: openmausbot
+    app.kubernetes.io/part-of: xworkmate-svc-plus
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: openmausbot
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

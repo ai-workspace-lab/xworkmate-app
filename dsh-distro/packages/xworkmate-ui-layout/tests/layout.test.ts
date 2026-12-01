@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { apply } from '../src/client.js'
+import { apply, SessionTerminalButton } from '../src/client.js'
 import {
   PREFERRED_WORKBENCH_SIDEBAR,
   SIDEBAR_DEFAULT_WIDTH,
@@ -28,12 +28,14 @@ afterEach(() => {
 describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
   it('opens a bottom terminal using the composer slot’s session identity', () => {
     const openTab = vi.fn()
-    const slots = new Map<string, { options: Record<string, unknown>; render: any }>()
-    apply({
+    const slots = new Set<string>()
+    const registered: Record<string, unknown>[] = []
+    const context: Parameters<typeof apply>[0] = {
       slots: {
         inject: (_name, mount) => mount(),
-        register: (options, render) => {
-          slots.set(String(options.name), { options, render })
+        register: (options) => {
+          slots.add(String(options.name))
+          registered.push(options)
           return () => undefined
         },
       },
@@ -43,11 +45,13 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
         webTerminals: {},
       } as Record<string, T>)[name],
       effect: () => undefined,
-    })
+    }
+    apply(context)
     expect(slots.has('conversation.session.header.utilities')).toBe(false)
-    const entry = slots.get('conversation.composer.dock')!
-    const mounted = entry.render({ sessionId: 'current-session' })
-    const button = mounted.type(mounted.props).props.children
+    expect(slots.has('conversation.hero.frame')).toBe(true)
+    expect(registered.some((opts) => opts.name === 'main' && opts.key === 'workbench')).toBe(false)
+    expect(registered.some((opts) => opts.name === 'sidebar.panellist' && opts.id === 'workbench')).toBe(false)
+    const button = SessionTerminalButton({ ctx: context, sessionId: 'current-session' })!.props.children
     button.props.onClick()
     expect(openTab).toHaveBeenCalledWith({ type: 'terminal-bottom', target: 'bottom' }, { sessionId: 'current-session' })
   })
