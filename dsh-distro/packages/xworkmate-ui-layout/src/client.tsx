@@ -1,5 +1,6 @@
 /** XWorkmate navigation, workbench panels, and the session terminal entry. */
-import { createElement, type ReactElement } from 'react'
+import { createElement, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 export * from './index.js'
 
@@ -142,7 +143,7 @@ interface TerminalSidebar {
   openTab(seed: { type: 'terminal-bottom'; target: 'bottom' }, scope: { sessionId: string }): void
 }
 
-function SessionTerminalButton({ ctx, sessionId }: { ctx: CordisClientContext; sessionId: string }): ReactElement | null {
+export function SessionTerminalButton({ ctx, sessionId }: { ctx: CordisClientContext; sessionId: string }): ReactElement | null {
   const sidebar = ctx.get<TerminalSidebar>('betterSidebar')
   if (!sidebar?.getTab('terminal-bottom') || !sidebar.isTabEnabled('terminal-bottom') || !ctx.get('webTerminals')) return null
 
@@ -161,6 +162,47 @@ function SessionTerminalButton({ ctx, sessionId }: { ctx: CordisClientContext; s
         </svg>
         会话终端
       </button>
+    </div>
+  )
+}
+
+function SessionTerminalFrame({ ctx, children }: { ctx: CordisClientContext; children: ReactNode }): ReactElement {
+  const frame = useRef<HTMLDivElement>(null)
+  const [placement, setPlacement] = useState<{ node: HTMLDivElement; sessionId: string } | null>(null)
+
+  useLayoutEffect(() => {
+    const root = frame.current
+    const content = root?.closest('[data-conversation-content]')
+    if (!root || !content) return
+
+    const node = document.createElement('div')
+    const attach = () => {
+      const sessionId = content.getAttribute('data-conversation-session')
+      // DSH does not render the session-scoped Composer slot before model configuration.
+      const dock = root.querySelector('[data-composer-dock]')
+      if (!sessionId || !dock) {
+        node.remove()
+        setPlacement(null)
+        return
+      }
+      if (node.parentElement !== dock) dock.append(node)
+      setPlacement((current) => current?.sessionId === sessionId ? current : { node, sessionId })
+    }
+
+    const observer = new MutationObserver(attach)
+    observer.observe(root, { subtree: true, childList: true })
+    observer.observe(content, { attributes: true, attributeFilter: ['data-conversation-session'] })
+    attach()
+    return () => {
+      observer.disconnect()
+      node.remove()
+    }
+  }, [])
+
+  return (
+    <div ref={frame} style={{ display: 'contents' }}>
+      {children}
+      {placement && createPortal(<SessionTerminalButton ctx={ctx} sessionId={placement.sessionId} />, placement.node)}
     </div>
   )
 }
@@ -210,14 +252,10 @@ export function apply(ctx: CordisClientContext): void {
     ),
   )
 
-  ctx.slots.inject('conversation.composer.dock', () =>
+  ctx.slots.inject('conversation.hero.frame', () =>
     ctx.slots.register(
-      {
-        name: 'conversation.composer.dock',
-        id: 'xworkmate-session-terminal',
-        order: 20,
-      },
-      ({ sessionId }: { sessionId: string }) => createElement(SessionTerminalButton, { ctx, sessionId }),
+      { name: 'conversation.hero.frame', id: 'xworkmate-session-terminal-frame' },
+      ({ children }: { children: ReactNode }) => createElement(SessionTerminalFrame, { ctx, children }),
     ),
   )
 }

@@ -17,6 +17,7 @@ on:
     paths:
       - "lib/**"
       - "assets/**"
+      - "dsh-distro/**"
       - "android/**"
       - "ios/**"
       - "macos/**"
@@ -193,12 +194,12 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v7
 
-      # Secrets are loaded per-platform so a missing/extra field for one OS
+      # PR builds use unsigned packaging. Release signing credentials are loaded per-platform so a missing/extra field for one OS
       # family never fails the matrix legs of the others (vault-action's
       # ignoreNotFound does NOT suppress field-level "No match data" errors).
       - name: Load Vault secrets (Apple)
         id: vault_apple
-        if: ${{ (matrix.platform == 'macos' || matrix.platform == 'ios') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ (matrix.platform == 'macos' || matrix.platform == 'ios') && github.event_name != 'pull_request' }}
         uses: hashicorp/vault-action@v4
         with:
           url: ${{ env.VAULT_ADDR }}
@@ -217,7 +218,7 @@ jobs:
 
       - name: Load Vault secrets (Windows)
         id: vault_windows
-        if: ${{ matrix.platform == 'windows' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ matrix.platform == 'windows' && github.event_name != 'pull_request' }}
         uses: hashicorp/vault-action@v4
         with:
           url: ${{ env.VAULT_ADDR }}
@@ -232,7 +233,7 @@ jobs:
 
       - name: Load Vault secrets (Android)
         id: vault_android
-        if: ${{ matrix.platform == 'android' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ matrix.platform == 'android' && github.event_name != 'pull_request' }}
         uses: hashicorp/vault-action@v4
         with:
           url: ${{ env.VAULT_ADDR }}
