@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "浏览器操作（Playwright MCP）",
+    "description": "让 agent 自己打开浏览器、查看页面并截图，截图直接进入图片管线。",
+    "detail": "docs/DETAIL.md"
+  }
+}

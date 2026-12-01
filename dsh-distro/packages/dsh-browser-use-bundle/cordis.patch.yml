@@ -1,0 +1,17 @@
+- insert:
+    - id: browser-use
+      name: '@deepseek-ai/dsh-browser-use'
+    - id: browser-use-playwright
+      name: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
+      config:
+        mode: launch
+        headless: true
+        # Omit executablePath so Playwright/Chrome auto-detects the browser binary
+        # across macOS, Linux, and Windows; set executablePath explicitly if a
+        # custom browser binary is required.
+    # 互斥：同一时刻只能注册一个 browser-use provider。
+    # 想改用 Chrome DevTools MCP：把下面 disabled 改成 false，
+    # 并把 browser-use-playwright 的 disabled 改成 true。
+    - id: browser-use-chrome-devtools
+      name: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp'
+      disabled: true

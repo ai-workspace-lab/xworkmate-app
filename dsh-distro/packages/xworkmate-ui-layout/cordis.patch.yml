@@ -1,0 +1,15 @@
+# Mount XWorkmate lightweight left-column & topbar layout over DSH ui-layout/ui-sidebar.
+# Designates dsh-better-sidebar as the sole/preferred workbench right sidebar.
+- insert:
+    - id: xworkmate-ui-layout
+      name: '@ai-workspace-lab/xworkmate-ui-layout'
+      config:
+        defaultSidebarWidth: 280
+        minSidebarWidth: 264
+        maxSidebarWidth: 420
+        preferredWorkbenchSidebar: dsh-better-sidebar
+        disableLegacySidebar: true
+        services:
+          accounts: https://accounts.svc.plus
+          bridge: https://bridge.svc.plus
+          aiDesktop: https://ai-desktop.svc.plus

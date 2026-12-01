@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-ds-harness-remote",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning ds-harness-remote@0.6.8 (no duplicate dsh.bundle.patch).",
+  "dependencies": {
+    "ds-harness-remote": "0.6.8"
+  }
+}

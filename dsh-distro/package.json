@@ -1,0 +1,23 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-dsh-distro",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter \"./packages/*\" --if-present run build",
+    "typecheck": "pnpm --filter \"./packages/*\" --if-present run typecheck",
+    "test": "pnpm --filter \"./packages/*\" --if-present run test",
+    "verify:distro": "node scripts/verify-distro.mjs"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/schemastery": "~3.19.0",
+    "js-yaml": "^4.1.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
+  }
+}

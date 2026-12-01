@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-dsh-agent-teams",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning @nanmicoder/dsh-agent-teams@0.1.31 (no duplicate dsh.bundle.patch).",
+  "dependencies": {
+    "@nanmicoder/dsh-agent-teams": "0.1.31"
+  }
+}

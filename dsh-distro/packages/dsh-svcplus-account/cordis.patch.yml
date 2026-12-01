@@ -1,0 +1,17 @@
+# Replace official DeepSeek sign-in & account controller entries with
+# XWorkmate accounts.svc.plus authentication and host credential storage.
+# Note: @ai-workspace-lab/dsh-svcplus-account declares dsh.client + ./client
+# export, so dsh-client-modules automatically registers the client UI from
+# the single package entry without duplicating Loader rows.
+
+- id: deepseek-account
+  disabled: true
+
+- id: ui-settings-account
+  disabled: true
+
+- insert:
+    - id: svcplus-account
+      name: "@ai-workspace-lab/dsh-svcplus-account"
+      config:
+        accountsBaseUrl: "https://accounts.svc.plus"

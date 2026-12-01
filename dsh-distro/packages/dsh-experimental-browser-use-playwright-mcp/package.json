@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-dsh-browser-use-playwright-mcp",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning @deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.2-rc.5 (mounted by @ai-workspace-lab/dsh-browser-use-bundle).",
+  "dependencies": {
+    "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp": "0.2.2-rc.5"
+  }
+}

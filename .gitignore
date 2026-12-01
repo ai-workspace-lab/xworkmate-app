@@ -80,3 +80,8 @@ repomix-output.xml
 
 # Flutter analyze — local diagnostic dump
 flutter_analyze_output.txt
+
+# DSH workspace dependencies and generated plugin bundles
+node_modules/
+/dsh-distro/packages/*/lib/
+/dsh-distro/packages/*/coverage/

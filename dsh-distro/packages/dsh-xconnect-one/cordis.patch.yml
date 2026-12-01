@@ -1,0 +1,9 @@
+# Built-in XConnect-One remote overlay connection plugin.
+# Enabled by default, user-toggleable via config, and non-removable.
+- insert:
+    - id: xconnect-one
+      name: "@ai-workspace-lab/dsh-xconnect-one"
+      config:
+        enabled: true
+        controllerUrl: "https://accounts.svc.plus"
+        gatewayUrl: ""
