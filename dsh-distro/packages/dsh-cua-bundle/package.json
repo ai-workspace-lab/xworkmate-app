@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-dsh-cua-bundle",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning @deepseek-ai/dsh-cua-bundle@0.2.2-rc.5 (no duplicate dsh.bundle.patch).",
+  "dependencies": {
+    "@deepseek-ai/dsh-cua-bundle": "0.2.2-rc.5"
+  }
+}

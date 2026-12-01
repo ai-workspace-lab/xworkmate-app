@@ -1,0 +1,205 @@
+import { describe, expect, it, vi, afterEach } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { apply } from '../src/client.js'
+import {
+  PREFERRED_WORKBENCH_SIDEBAR,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  XWORKMATE_NAV_ITEMS,
+  XWORKMATE_SESSION_GROUPS,
+  XWorkmateShell,
+  clampSidebarWidth,
+  dispatchNavAction,
+  filterAndGroupSessions,
+  getPlatformInfo,
+  isNativeShellAvailable,
+  openExternalUrl,
+  pickDirectory,
+  revealInFinder,
+  toggleBetterSidebarDrawer,
+} from '../src/index.js'
+
+afterEach(() => {
+  delete (globalThis as Record<string, unknown>).window
+})
+
+describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
+  it('opens a bottom terminal using the composer slot’s session identity', () => {
+    const openTab = vi.fn()
+    const slots = new Map<string, { options: Record<string, unknown>; render: any }>()
+    apply({
+      slots: {
+        inject: (_name, mount) => mount(),
+        register: (options, render) => {
+          slots.set(String(options.name), { options, render })
+          return () => undefined
+        },
+      },
+      layout: { selectPanel: vi.fn() },
+      get: <T,>(name: string) => ({
+        betterSidebar: { getTab: () => ({}), isTabEnabled: () => true, openTab },
+        webTerminals: {},
+      } as Record<string, T>)[name],
+      effect: () => undefined,
+    })
+    expect(slots.has('conversation.session.header.utilities')).toBe(false)
+    const entry = slots.get('conversation.composer.dock')!
+    const mounted = entry.render({ sessionId: 'current-session' })
+    const button = mounted.type(mounted.props).props.children
+    button.props.onClick()
+    expect(openTab).toHaveBeenCalledWith({ type: 'terminal-bottom', target: 'bottom' }, { sessionId: 'current-session' })
+  })
+
+  it('defines the 4 XWorkmate primary nav items mapped to real DSH panels', () => {
+    expect(XWORKMATE_NAV_ITEMS.map((item) => item.labelZh)).toEqual([
+      '工作台',
+      '新对话',
+      'Bot 团队',
+      '定时任务',
+    ])
+
+    const selectPanel = vi.fn()
+    const startSession = vi.fn()
+    const openAgentTeams = vi.fn()
+    const toggleTaskBoard = vi.fn()
+    const handlers = { selectPanel, startSession, openAgentTeams, toggleTaskBoard }
+
+    dispatchNavAction('workbench', handlers)
+    expect(selectPanel).toHaveBeenCalledWith('workbench')
+    expect(toggleTaskBoard).toHaveBeenCalledTimes(1)
+
+    dispatchNavAction('new-conversation', handlers)
+    expect(selectPanel).toHaveBeenCalledWith(null)
+    expect(startSession).toHaveBeenCalledTimes(1)
+
+    dispatchNavAction('bot-team', handlers)
+    expect(selectPanel).toHaveBeenCalledWith('bot-team')
+    expect(openAgentTeams).toHaveBeenCalledTimes(1)
+
+    dispatchNavAction('schedules', handlers)
+    expect(selectPanel).toHaveBeenCalledWith('schedules')
+  })
+
+  it('designates dsh-better-sidebar as sole workbench sidebar and routes drawer toggle directly', () => {
+    expect(PREFERRED_WORKBENCH_SIDEBAR).toBe('dsh-better-sidebar')
+
+    const toggle = vi.fn()
+    expect(toggleBetterSidebarDrawer({ betterSidebar: { toggle } })).toBe('toggled')
+    expect(toggle).toHaveBeenCalledTimes(1)
+
+    const openTab = vi.fn()
+    const openRightbar = vi.fn()
+    const closeRightbar = vi.fn()
+    expect(
+      toggleBetterSidebarDrawer({
+        betterSidebar: { openTab },
+        layout: { openRightbar, closeRightbar },
+      }),
+    ).toBe('opened')
+    expect(openTab).toHaveBeenCalledWith({ kind: 'files' })
+    expect(openRightbar).toHaveBeenCalledWith(true, false)
+  })
+
+  it('clamps sidebar widths within [264, 420] with default 280', () => {
+    expect(SIDEBAR_DEFAULT_WIDTH).toBe(280)
+    expect(SIDEBAR_MIN_WIDTH).toBe(264)
+    expect(SIDEBAR_MAX_WIDTH).toBe(420)
+    expect(clampSidebarWidth(120)).toBe(264)
+    expect(clampSidebarWidth(312.6)).toBe(313)
+    expect(clampSidebarWidth(900)).toBe(420)
+  })
+
+  it('groups and filters sessions across Local DSH, bridge.svc.plus, and ds-harness-remote', () => {
+    expect(XWORKMATE_SESSION_GROUPS.map((g) => g.id)).toEqual(['local', 'gateway', 'remote'])
+    const grouped = filterAndGroupSessions(
+      [
+        { id: 's1', title: 'Local Build', group: 'local' },
+        { id: 's2', title: 'Gateway Sync', group: 'gateway' },
+        { id: 's3', title: 'Remote Desktop', group: 'remote' },
+      ],
+      'gateway',
+    )
+    expect(grouped[0].items).toHaveLength(0)
+    expect(grouped[1].items).toHaveLength(1)
+    expect(grouped[1].items[0].id).toBe('s2')
+    expect(grouped[2].items).toHaveLength(0)
+  })
+
+  it('renders lightweight left/center shell without redundant custom right-drawer', () => {
+    const html = renderToStaticMarkup(
+      createElement(XWorkmateShell, {
+        betterSidebarOpen: true,
+      }),
+    )
+    expect(html).toContain('XWorkmate')
+    expect(html).toContain('工作台')
+    expect(html).toContain('新对话')
+    expect(html).toContain('Bot 团队')
+    expect(html).toContain('定时任务')
+    expect(html).toContain('accounts.svc.plus')
+    expect(html).toContain('本地操作员')
+    expect(html).toContain('对话工作流')
+    expect(html).toContain('渲染')
+    expect(html).toContain('已连接 · 127.0.0.1')
+    expect(html).toContain('data-xw-right-drawer-toggle="dsh-better-sidebar"')
+    expect(html).not.toContain('class="xw-right-drawer"')
+    expect(html).not.toContain('data-xw-custom-drawer')
+  })
+
+  it('falls back safely in native-bridge-client when window.xworkmateNative is undefined', async () => {
+    expect(isNativeShellAvailable()).toBe(false)
+    await expect(pickDirectory()).resolves.toBeNull()
+    await expect(openExternalUrl('https://accounts.svc.plus')).resolves.toBe(false)
+    await expect(openExternalUrl('javascript:alert(1)')).resolves.toBe(false)
+    await expect(revealInFinder('/tmp/project')).resolves.toBe(false)
+    const info = await getPlatformInfo()
+    expect(info.isNativeShell).toBe(false)
+  })
+
+  it('delegates to window.xworkmateNative when Flutter shell bridge is mounted', async () => {
+    const pickMock = vi.fn().mockResolvedValue('/Users/dev/workspace')
+    const openMock = vi.fn().mockResolvedValue(true)
+    const revealMock = vi.fn().mockResolvedValue(true)
+    const infoMock = vi.fn().mockResolvedValue({
+      platform: 'darwin',
+      arch: 'arm64',
+      isNativeShell: true,
+      appVersion: '1.2.0',
+    })
+
+    ;(globalThis as Record<string, unknown>).window = {
+      xworkmateNative: {
+        pickDirectory: pickMock,
+        openExternalUrl: openMock,
+        revealInFinder: revealMock,
+        getPlatformInfo: infoMock,
+      },
+    }
+
+    expect(isNativeShellAvailable()).toBe(true)
+    await expect(pickDirectory({ title: 'Select workspace' })).resolves.toBe('/Users/dev/workspace')
+    await expect(openExternalUrl('https://bridge.svc.plus')).resolves.toBe(true)
+    await expect(revealInFinder('/Users/dev/workspace')).resolves.toBe(true)
+    await expect(getPlatformInfo()).resolves.toMatchObject({
+      platform: 'darwin',
+      arch: 'arm64',
+      isNativeShell: true,
+    })
+  })
+
+  it('enforces built-in non-removable policy and includes XConnect-One status', async () => {
+    const mod = await import('../src/index.js')
+    expect(mod.BUILT_IN_PLUGIN_POLICY).toEqual({
+      defaultEnabled: true,
+      userToggleable: true,
+      removable: false,
+    })
+    expect(mod.isBuiltInPluginRemovable({ builtIn: true })).toBe(false)
+    expect(mod.isBuiltInPluginRemovable({ removable: false })).toBe(false)
+    expect(mod.isBuiltInPluginRemovable({ builtIn: false, removable: true })).toBe(true)
+
+    expect(mod.DEFAULT_SERVICES.some((s) => s.id === 'xconnectOne' && s.label === 'XConnect-One Overlay')).toBe(true)
+  })
+})

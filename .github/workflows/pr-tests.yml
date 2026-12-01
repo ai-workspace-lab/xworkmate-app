@@ -32,3 +32,21 @@ jobs:
 
       - name: Run Flutter PR layered tests
         run: bash ./scripts/ci/run_layered_tests.sh pr
+
+  dsh-distro:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install distro dependencies
+        run: |
+          corepack enable
+          pnpm -C dsh-distro install --frozen-lockfile
+      - name: Check distro plugins and profile
+        run: |
+          pnpm -C dsh-distro run build
+          pnpm -C dsh-distro run typecheck
+          pnpm -C dsh-distro run test
+          node dsh-distro/scripts/verify-distro.mjs

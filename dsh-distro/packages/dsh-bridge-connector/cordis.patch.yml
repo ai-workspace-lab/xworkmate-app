@@ -1,0 +1,8 @@
+# Mounts the managed bridge connector over /acp/rpc, bound to svcplusAccount.
+- insert:
+    - id: bridge-connector
+      name: "@ai-workspace-lab/dsh-bridge-connector"
+      config:
+        autoConnect: false
+        healthMethod: "bridge.ping"
+        requestTimeoutMs: 30000

@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-dsh-chat-import",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning dsh-chat-import@0.26.9 (no duplicate dsh.bundle.patch).",
+  "dependencies": {
+    "dsh-chat-import": "0.26.9"
+  }
+}

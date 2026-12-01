@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-dsh-deja",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning dsh-deja@0.25.2 (no duplicate dsh.bundle.patch).",
+  "dependencies": {
+    "dsh-deja": "0.25.2"
+  }
+}

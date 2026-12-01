@@ -24,7 +24,7 @@ run_flutter_base() {
 run_flutter_unit_widget() {
   local test_dirs=()
   local candidate
-  for candidate in test/widgets test/features test/runtime test/app test/theme test/web; do
+  for candidate in test/shell test/widgets test/features test/runtime test/app test/theme test/web; do
     if [[ -d "$candidate" ]] && find "$candidate" -name '*_test.dart' | grep -q .; then
       test_dirs+=("$candidate")
     fi

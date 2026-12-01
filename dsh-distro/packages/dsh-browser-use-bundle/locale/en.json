@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Browser Use (Playwright MCP)",
+    "description": "Lets the agent inspect pages and drive Chromium in its own browser session, with screenshots flowing into the normal image pipeline.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-dsh-market",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning dshmarket@1.85.1 (no duplicate dsh.bundle.patch).",
+  "dependencies": {
+    "dshmarket": "1.85.1"
+  }
+}

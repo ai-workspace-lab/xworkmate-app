@@ -1,0 +1,34 @@
+# XWorkmate DSH Distribution profile patch layer.
+# Applied after all bundle layers listed in profile/package.json -> dsh.profile.bundles.
+
+# Preferred right sidebar & bottom workbench (dsh-better-sidebar):
+# Do NOT re-insert dsh-better-sidebar here (the bundle layer already inserts
+# `id: better-sidebar` and duplicating it fails with duplicate `/sidebar/api` route).
+- id: better-sidebar
+  config:
+    agentOpenTools: true
+
+# Retire legacy built-in right-sidebar file tree tab superseded by dsh-better-sidebar's
+# integrated Files / Editor / Changes tabs (dsh-better-sidebar does not inject or
+# depend on ui-sidebar-files).
+# Retained dependencies of dsh-better-sidebar:
+# - ui-sidebar-right: docking host (`ctx.sidebarRight`, `ctx.sidebarRightTabs`)
+# - ui-sidebar-documentpreview: read-only PDF / Office / spreadsheet / image previewer
+# - ui-sidebar-terminal: right-sidebar terminal tab (dsh-better-sidebar owns bottomOnly terminal)
+- id: ui-sidebar-files
+  disabled: true
+
+# Disable upstream DeepSeek account notification card whose client plugin injects
+# `accountUi` (provided by ui-settings-account, which dsh-svcplus-account disables).
+- id: ui-account-notifications
+  disabled: true
+
+# Configure ds-harness-remote default endpoint (overridable by svcplus-account sync).
+- id: ds-harness-remote
+  config:
+    enabled: true
+    role: host
+    serverUrl: https://ai-desktop.svc.plus
+    codex:
+      enabled: true
+      binary: codex
