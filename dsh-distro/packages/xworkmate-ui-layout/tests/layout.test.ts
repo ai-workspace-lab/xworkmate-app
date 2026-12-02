@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { apply, SessionTerminalButton } from '../src/client.js'
+import { apply, BotTeamPanel, SessionTerminalButton } from '../src/client.js'
 import {
   PREFERRED_WORKBENCH_SIDEBAR,
   SIDEBAR_DEFAULT_WIDTH,
@@ -51,6 +51,24 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
     expect(slots.has('conversation.hero.frame')).toBe(true)
     expect(registered.some((opts) => opts.name === 'main' && opts.key === 'workbench')).toBe(false)
     expect(registered.some((opts) => opts.name === 'sidebar.panellist' && opts.id === 'workbench')).toBe(false)
+    const botTeamMain = registered.find((opts) => opts.name === 'main' && opts.key === 'bot-team')
+    expect((botTeamMain?.children as Record<string, unknown>)?.['bot-team.status-cards']).toEqual({
+      kind: 'list',
+      scope: 'root',
+    })
+    expect((botTeamMain?.children as Record<string, unknown>)?.['bot-team.sections']).toEqual({
+      kind: 'list',
+      scope: 'root',
+    })
+    const renderedBotTeam = renderToStaticMarkup(
+      createElement(BotTeamPanel, {
+        onOpenAgentTeams: () => undefined,
+        renderSlot: (slotName) =>
+          createElement('div', { 'data-slot': slotName }, `Slot:${slotName}`),
+      }),
+    )
+    expect(renderedBotTeam).toContain('data-slot="bot-team.status-cards"')
+    expect(renderedBotTeam).toContain('data-slot="bot-team.sections"')
     const button = SessionTerminalButton({ ctx: context, sessionId: 'current-session' })!.props.children
     button.props.onClick()
     expect(openTab).toHaveBeenCalledWith({ type: 'terminal-bottom', target: 'bottom' }, { sessionId: 'current-session' })

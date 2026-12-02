@@ -18,15 +18,36 @@ interface CordisClientContext {
 
 const LAYOUT_INJECTED_CSS = `
 .xw-bot-team-panel {
-  padding: calc(16px + var(--dsh-frame-top-clearance, 0px)) 24px 24px;
+  padding: calc(16px + var(--dsh-frame-top-clearance, 0px)) 24px 28px;
   background: var(--xw-canvas-bg, #FFFFFF);
   color: var(--xw-text-primary, #1C1B1F);
   height: 100%;
   box-sizing: border-box;
   overflow: auto;
 }
+body[data-ds-dark-theme] .xw-bot-team-panel {
+  --xw-canvas-bg: #141422;
+  --xw-surface-primary: #1B2030;
+  --xw-surface-secondary: #22293B;
+  --xw-border-subtle: #2B3347;
+  --xw-text-primary: #F3F4F6;
+  --xw-text-secondary: #9CA3AF;
+  --xw-hover-bg: #2A3248;
+  --xw-accent-primary: #4B8FE8;
+}
+.xw-bot-team-stack {
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.xw-bot-team-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
 .xw-panel-card {
-  max-width: 700px;
+  max-width: 1120px;
   padding: 18px;
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
   border-radius: 14px;
@@ -87,35 +108,47 @@ function BotTeamIcon({ size = 16 }: { size?: number }): ReactElement {
   )
 }
 
-function BotTeamPanel({ onOpenAgentTeams }: { onOpenAgentTeams: () => void }): ReactElement {
+export function BotTeamPanel({
+  onOpenAgentTeams,
+  renderSlot,
+}: {
+  onOpenAgentTeams: () => void
+  renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode
+}): ReactElement {
+  const statusCards = typeof renderSlot === 'function' ? renderSlot('bot-team.status-cards', {}) : null
+  const sections = typeof renderSlot === 'function' ? renderSlot('bot-team.sections', {}) : null
   return (
     <section className="xw-bot-team-panel" data-xw-panel="bot-team">
-      <div className="xw-panel-card">
-        <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600 }}>Bot 团队 · Agent Teams</h2>
-        <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--xw-text-secondary, #667085)' }}>
-          多智能体协同由 @nanmicoder/dsh-agent-teams 驱动；预留 dsh-dbot 角色任务编排区。
-        </p>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="xw-chip-btn"
-            onClick={onOpenAgentTeams}
-          >
-            打开 AgentTeams 实时监控
-          </button>
-          <div
-            data-xw-dbot-section="reserved"
-            style={{
-              padding: '10px 14px',
-              borderRadius: 10,
-              border: '1px dashed var(--xw-border-subtle, #E4E8F0)',
-              fontSize: 12,
-              color: 'var(--xw-text-secondary, #667085)',
-            }}
-          >
-            dsh-dbot（即将上线）· 长任务与群聊 Bot 托管
+      <div className="xw-bot-team-stack">
+        <div className="xw-panel-card">
+          <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600 }}>Bot 团队 · Agent Teams</h2>
+          <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--xw-text-secondary, #667085)' }}>
+            多智能体协同由 @nanmicoder/dsh-agent-teams 驱动；安装的可选运维、连接器与子代理插件会自动在此注册实时状态卡片。
+          </p>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="xw-chip-btn"
+              onClick={onOpenAgentTeams}
+            >
+              打开 AgentTeams 实时监控
+            </button>
+            <div
+              data-xw-dbot-section="reserved"
+              style={{
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: '1px dashed var(--xw-border-subtle, #E4E8F0)',
+                fontSize: 12,
+                color: 'var(--xw-text-secondary, #667085)',
+              }}
+            >
+              dsh-dbot（即将上线）· 长任务与群聊 Bot 托管
+            </div>
           </div>
         </div>
+        {statusCards && <div className="xw-bot-team-cards-grid">{statusCards}</div>}
+        {sections}
       </div>
     </section>
   )
@@ -213,8 +246,16 @@ export function apply(ctx: CordisClientContext): void {
 
   ctx.slots.inject('main', () =>
     ctx.slots.register(
-      { name: 'main', key: 'bot-team' },
-      () => createElement(BotTeamPanel, { onOpenAgentTeams: openAgentTeams }),
+      {
+        name: 'main',
+        key: 'bot-team',
+        children: {
+          'bot-team.status-cards': { kind: 'list', scope: 'root' },
+          'bot-team.sections': { kind: 'list', scope: 'root' },
+        },
+      },
+      ({ renderSlot }: { renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode }) =>
+        createElement(BotTeamPanel, { onOpenAgentTeams: openAgentTeams, renderSlot }),
     ),
   )
 
