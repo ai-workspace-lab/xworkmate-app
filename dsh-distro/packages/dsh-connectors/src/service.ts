@@ -25,6 +25,11 @@ import {
 import { OAuthFlowManager } from './oauth.ts'
 import { probeConnector, type ProbeResult } from './probe.ts'
 import { isValidConnectorSlug, normalizeHttpUrl, safeErrorMessage } from './sanitize.ts'
+import {
+  importLocalVaultToken,
+  type ImportedVaultLocalResult,
+  type LocalVaultTokenResult,
+} from './vault-local.ts'
 import type {
   ConnectorDefinition,
   ConnectorInstanceSettings,
@@ -44,6 +49,16 @@ interface SettingsMutatorLike {
   mutate?(ns: string, operations: Array<{ op: 'set'; path: string[]; value: unknown }>): Promise<unknown>
 }
 
+export interface ConnectorsServiceDeps {
+  readonly readVaultLocalToken?: (() => Promise<LocalVaultTokenResult | undefined>) | undefined
+}
+
+export interface ConnectorTestOverride {
+  readonly settings?: Partial<ConnectorInstanceSettings> | undefined
+  readonly token?: string | undefined
+  readonly extra?: Readonly<Record<string, string>> | undefined
+}
+
 export class ConnectorsService {
   private readonly ctx: Context
   private readonly packages = new Map<string, ConnectorPackage>()
@@ -52,15 +67,18 @@ export class ConnectorsService {
   readonly oauth = new OAuthFlowManager()
   private state: ResolvedConnectorsConfig
   private readonly fetchFn: typeof fetch
+  private readonly deps: ConnectorsServiceDeps
 
   constructor(
     ctx: Context,
     initialConfig: ResolvedConnectorsConfig,
     fetchFn: typeof fetch = fetch,
+    deps: ConnectorsServiceDeps = {},
   ) {
     this.ctx = ctx
     this.state = initialConfig
     this.fetchFn = fetchFn
+    this.deps = deps
   }
 
   /**
@@ -272,6 +290,30 @@ export class ConnectorsService {
     return imported
   }
 
+  async importVaultLocalToken(options: {
+    baseUrl?: string | undefined
+    namespace?: string | undefined
+    envRef?: string | undefined
+  } = {}): Promise<ImportedVaultLocalResult> {
+    const saved = this.getInstanceSettings('vault-server')
+    const imported = await importLocalVaultToken(this.ctx, {
+      baseUrl: options.baseUrl?.trim() || saved.baseUrl,
+      namespace: options.namespace?.trim() || saved.namespace,
+      fetchFn: this.fetchFn,
+      timeoutMs: this.state.requestTimeoutMs,
+      readToken: this.deps.readVaultLocalToken,
+    })
+    await this.updateInstanceSettings('vault-server', {
+      enabled: true,
+      authMethod: 'token',
+      baseUrl: imported.baseUrl,
+      ...(options.namespace !== undefined ? { namespace: options.namespace.trim() } : {}),
+      ...(options.envRef !== undefined ? { envRef: options.envRef.trim() } : {}),
+    })
+    await this.connectAndSync('vault-server').catch(() => undefined)
+    return imported
+  }
+
   async clearCredential(id: string): Promise<void> {
     await deleteConnectorCredential(this.ctx, id)
     this.disposeTools(id)
@@ -283,14 +325,30 @@ export class ConnectorsService {
     })
   }
 
-  async connectAndSync(id: string): Promise<ProbeResult> {
+  async connectAndSync(id: string, override?: ConnectorTestOverride): Promise<ProbeResult> {
     const def = this.findDefinition(id)
     if (!def) {
       throw new Error(`Unknown connector: ${id}`)
     }
-    const settings = this.getInstanceSettings(id)
+    const savedSettings = this.getInstanceSettings(id)
+    const overrideSettings = override?.settings
+    const settings: ConnectorInstanceSettings = {
+      ...savedSettings,
+      ...(overrideSettings ?? {}),
+      ...(overrideSettings?.baseUrl !== undefined ? { baseUrl: normalizeHttpUrl(overrideSettings.baseUrl) } : {}),
+      ...(overrideSettings?.mcpUrl !== undefined ? { mcpUrl: normalizeHttpUrl(overrideSettings.mcpUrl) } : {}),
+      enabled: savedSettings.enabled,
+    }
     const fallbackEnvRef = settings.envRef || def.defaultEnvRef
-    const auth = await resolveConnectorAuth(this.ctx, id, fallbackEnvRef, this.fetchFn)
+    const transientToken = override?.token?.trim()
+    const auth = transientToken
+      ? {
+          kind: 'api-key' as const,
+          token: transientToken,
+          source: 'dsh-credentials',
+          extra: override?.extra,
+        }
+      : await resolveConnectorAuth(this.ctx, id, fallbackEnvRef, this.fetchFn)
 
     this.runtime.set(id, {
       id,

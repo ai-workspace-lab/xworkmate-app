@@ -227,3 +227,77 @@ test('ConnectorsService + Routes + Commands + TUI settings work end-to-end', asy
   disposeRoutes()
   service.disposeAll()
 })
+
+test('POST /plugins/connectors/test validates unsaved draft form values and /vault/local-token imports ~/.vault-token', async () => {
+  const h = createHarness()
+  const vaultCalls: Array<{ url: string; token: string | null; namespace: string | null }> = []
+  const vaultFetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    const hdrs = new Headers(init?.headers)
+    vaultCalls.push({
+      url: String(url),
+      token: hdrs.get('x-vault-token'),
+      namespace: hdrs.get('x-vault-namespace'),
+    })
+    if (String(url) === 'https://vault.svc.plus/v1/auth/token/lookup-self') {
+      return new Response(JSON.stringify({ data: { display_name: 'root' } }), { status: 200 })
+    }
+    return new Response(JSON.stringify({ errors: ['not found'] }), { status: 404 })
+  }) as typeof fetch
+
+  const service = new ConnectorsService(
+    h.ctx,
+    resolveConfig({ autoConnect: false }),
+    vaultFetch,
+    { readVaultLocalToken: async () => ({ token: 'hvs.CAESIJ_local_file_token', source: 'vault-token-file' }) },
+  )
+  const disposeRoutes = applyRoutes(h.ctx, { service, fetchFn: vaultFetch })
+
+  try {
+    // 1. User types https://vault.svc.plus and pastes token, clicks Test BEFORE saving to Credential Store
+    const draftTestRes = await invokeRoute(
+      h.registeredRoutes.get('/plugins/connectors/test')!,
+      'POST',
+      '/plugins/connectors/test',
+      {
+        id: 'vault-server',
+        settings: {
+          authMethod: 'token',
+          baseUrl: 'https://vault.svc.plus',
+          namespace: 'ops',
+        },
+        token: 'hvs.CAESIJ_unsaved_draft_token',
+      },
+    )
+    assert.equal(draftTestRes.statusCode, 200)
+    assert.equal(draftTestRes.body.result.state, 'connected')
+    assert.equal(draftTestRes.body.result.accountLabel, 'root')
+    assert.equal(JSON.stringify(draftTestRes.body).includes('hvs.CAESIJ_unsaved_draft_token'), false)
+    assert.equal(h.credStore.has('connectors/vault-server'), false)
+    assert.deepEqual(vaultCalls[0], {
+      url: 'https://vault.svc.plus/v1/auth/token/lookup-self',
+      token: 'hvs.CAESIJ_unsaved_draft_token',
+      namespace: 'ops',
+    })
+
+    // 2. User clicks Import & Verify ~/.vault-token against https://vault.svc.plus
+    const importRes = await invokeRoute(
+      h.registeredRoutes.get('/plugins/connectors/vault/local-token')!,
+      'POST',
+      '/plugins/connectors/vault/local-token',
+      { baseUrl: 'https://vault.svc.plus', envRef: 'VAULT_TOKEN' },
+    )
+    assert.equal(importRes.statusCode, 200)
+    assert.equal(importRes.body.ok, true)
+    assert.equal(importRes.body.imported.accountLabel, 'root')
+    assert.equal(importRes.body.imported.source, 'vault-token-file')
+    assert.equal(importRes.body.imported.baseUrl, 'https://vault.svc.plus')
+    assert.equal(JSON.stringify(importRes.body).includes('hvs.CAESIJ_local_file_token'), false)
+    assert.deepEqual(h.credStore.get('connectors/vault-server'), {
+      kind: 'api-key',
+      key: 'hvs.CAESIJ_local_file_token',
+    })
+  } finally {
+    disposeRoutes()
+    service.disposeAll()
+  }
+})
