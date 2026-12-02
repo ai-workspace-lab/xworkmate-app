@@ -69,6 +69,25 @@ function createDesktopVerifier(ctx: Context): (req: IncomingMessage) => Promise<
   }
 }
 
+function extractSettingsPatch(body: Record<string, unknown>): Record<string, unknown> {
+  const patch: Record<string, unknown> = {}
+  if (typeof body.enabled === 'boolean') patch.enabled = body.enabled
+  if (body.authMethod !== undefined) patch.authMethod = cleanAuthMethod(body.authMethod)
+  for (const key of ['baseUrl', 'mcpUrl', 'envRef', 'region', 'projectId', 'namespace', 'headerName', 'oauthClientId', 'oauthScopes'] as const) {
+    if (typeof body[key] === 'string') patch[key] = body[key].trim()
+  }
+  return patch
+}
+
+function extractStringMap(raw: unknown): Record<string, string> | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>)
+      .filter(([, v]) => typeof v === 'string')
+      .map(([k, v]) => [k, v as string]),
+  )
+}
+
 export function applyRoutes(ctx: Context, deps: RouteDeps): () => void {
   const verifyDesktop = deps.verifyDesktop ?? createDesktopVerifier(ctx)
   const verifyHost = deps.verifyHost ?? verifyDesktop
@@ -115,12 +134,7 @@ export function applyRoutes(ctx: Context, deps: RouteDeps): () => void {
             json(res, 400, { error: `Unknown connector "${id}"` })
             return
           }
-          const patch: Record<string, unknown> = {}
-          if (typeof body.enabled === 'boolean') patch.enabled = body.enabled
-          if (body.authMethod !== undefined) patch.authMethod = cleanAuthMethod(body.authMethod)
-          for (const key of ['baseUrl', 'mcpUrl', 'envRef', 'region', 'projectId', 'namespace', 'headerName', 'oauthClientId', 'oauthScopes'] as const) {
-            if (typeof body[key] === 'string') patch[key] = body[key].trim()
-          }
+          const patch = extractSettingsPatch(body)
           await deps.service.updateInstanceSettings(id, patch)
           const connectors = await deps.service.listViews()
           json(res, 200, { ok: true, connectors })
@@ -146,13 +160,7 @@ export function applyRoutes(ctx: Context, deps: RouteDeps): () => void {
               json(res, 400, { error: `Unknown connector "${id}"` })
               return
             }
-            const extra = typeof body.extra === 'object' && body.extra !== null && !Array.isArray(body.extra)
-              ? Object.fromEntries(
-                  Object.entries(body.extra as Record<string, unknown>)
-                    .filter(([, v]) => typeof v === 'string')
-                    .map(([k, v]) => [k, v as string]),
-                )
-              : undefined
+            const extra = extractStringMap(body.extra)
             await deps.service.saveToken(id, token, extra)
             const connectors = await deps.service.listViews()
             json(res, 200, { ok: true, connectors })
@@ -277,7 +285,18 @@ export function applyRoutes(ctx: Context, deps: RouteDeps): () => void {
             json(res, 400, { error: `Unknown connector "${id}"` })
             return
           }
-          const result = await deps.service.connectAndSync(id)
+          const settingsOverride = typeof body.settings === 'object' && body.settings !== null && !Array.isArray(body.settings)
+            ? extractSettingsPatch(body.settings as Record<string, unknown>)
+            : undefined
+          const tokenOverride = typeof body.token === 'string' && body.token.trim() ? body.token.trim() : undefined
+          const extraOverride = extractStringMap(body.extra)
+          const hasOverride = Boolean((settingsOverride && Object.keys(settingsOverride).length > 0) || tokenOverride || extraOverride)
+          const result = await deps.service.connectAndSync(
+            id,
+            hasOverride
+              ? { settings: settingsOverride, token: tokenOverride, extra: extraOverride }
+              : undefined,
+          )
           const connectors = await deps.service.listViews()
           json(res, 200, { result, connectors })
         } catch (err) {
@@ -407,6 +426,32 @@ export function applyRoutes(ctx: Context, deps: RouteDeps): () => void {
           const body = await readJsonBody(req)
           const audience = typeof body.audience === 'string' ? body.audience : undefined
           const imported = await deps.service.importGitHubSso(audience)
+          const connectors = await deps.service.listViews()
+          json(res, 200, { ok: true, imported, connectors })
+        } catch (err) {
+          json(res, 400, { error: safeErrorMessage(err) })
+        }
+      },
+    },
+    {
+      kind: 'exact',
+      path: '/plugins/connectors/vault/local-token',
+      handler: async (req, res) => {
+        if (req.method !== 'POST') {
+          json(res, 405, { error: 'Method Not Allowed' })
+          return
+        }
+        if (!(await verifyDesktop(req))) {
+          json(res, 403, { error: 'Forbidden' })
+          return
+        }
+        try {
+          const body = await readJsonBody(req)
+          const imported = await deps.service.importVaultLocalToken({
+            baseUrl: typeof body.baseUrl === 'string' ? body.baseUrl : undefined,
+            namespace: typeof body.namespace === 'string' ? body.namespace : undefined,
+            envRef: typeof body.envRef === 'string' ? body.envRef : undefined,
+          })
           const connectors = await deps.service.listViews()
           json(res, 200, { ok: true, imported, connectors })
         } catch (err) {

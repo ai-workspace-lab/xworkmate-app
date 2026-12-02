@@ -5,6 +5,7 @@ import {
   deleteCustomConnector,
   fetchConnectorsState,
   importGitHubLocalSso,
+  importVaultLocalToken,
   pollGitHubDeviceOAuth,
   saveConnectorToken,
   startConnectorOAuth,
@@ -196,11 +197,56 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
 
   const isZh = t('nav') === '连接器'
 
+  const buildDraftSettingsPayload = () => ({
+    authMethod: draftAuthMethod,
+    baseUrl: draftFields.baseUrl,
+    mcpUrl: draftFields.mcpUrl,
+    envRef: draftFields.envRef,
+    region: draftFields.region,
+    projectId: draftFields.projectId,
+    namespace: draftFields.namespace,
+    headerName: draftFields.headerName,
+    oauthClientId: draftFields.oauthClientId,
+    oauthScopes: draftFields.oauthScopes,
+  })
+
+  const handleImportVaultLocal = async () => {
+    if (!selected) return
+    setBusyId(selected.definition.id)
+    setBanner(null)
+    try {
+      const res = await importVaultLocalToken({
+        baseUrl: draftFields.baseUrl || undefined,
+        namespace: draftFields.namespace || undefined,
+        envRef: draftFields.envRef || undefined,
+      })
+      setConnectors(res.connectors)
+      setDraftToken('')
+      setBanner({
+        tone: 'info',
+        text: `Vault Server: Connected (${res.imported.accountLabel} · ${res.imported.source})`,
+      })
+    } catch (err) {
+      setBanner({ tone: 'err', text: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const handleTest = async (id: string) => {
     setBusyId(id)
     setBanner(null)
     try {
-      const res = await testConnectorConnection(id)
+      const override = selected?.definition.id === id
+        ? {
+            settings: buildDraftSettingsPayload(),
+            ...(draftToken.trim() ? { token: draftToken.trim() } : {}),
+            ...(selected.definition.id === 'aws-lightsail' && draftAwsSecret.trim()
+              ? { extra: { AWS_SECRET_ACCESS_KEY: draftAwsSecret.trim() } }
+              : {}),
+          }
+        : undefined
+      const res = await testConnectorConnection(id, override)
       setConnectors(res.connectors)
       setBanner({
         tone: res.result.state === 'error' || res.result.state === 'needs_auth' ? 'err' : 'info',
@@ -220,16 +266,7 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
     try {
       const next = await updateConnectorConfig({
         id: selected.definition.id,
-        authMethod: draftAuthMethod,
-        baseUrl: draftFields.baseUrl,
-        mcpUrl: draftFields.mcpUrl,
-        envRef: draftFields.envRef,
-        region: draftFields.region,
-        projectId: draftFields.projectId,
-        namespace: draftFields.namespace,
-        headerName: draftFields.headerName,
-        oauthClientId: draftFields.oauthClientId,
-        oauthScopes: draftFields.oauthScopes,
+        ...buildDraftSettingsPayload(),
       })
       setConnectors(next)
       setBanner({ tone: 'info', text: t('savedBanner') })
@@ -245,6 +282,10 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
     setBusyId(selected.definition.id)
     setBanner(null)
     try {
+      await updateConnectorConfig({
+        id: selected.definition.id,
+        ...buildDraftSettingsPayload(),
+      })
       const extra = selected.definition.id === 'aws-lightsail' && draftAwsSecret.trim()
         ? { AWS_SECRET_ACCESS_KEY: draftAwsSecret.trim() }
         : undefined
@@ -665,6 +706,16 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
                 onClick={() => void handleSaveToken()}
               >
                 {t('saveToken')}
+              </button>
+            )}
+            {selected.definition.id === 'vault-server' && (
+              <button
+                type="button"
+                className="dsh-conn-btn"
+                disabled={busyId === selected.definition.id}
+                onClick={() => void handleImportVaultLocal()}
+              >
+                {t('vaultImportLocal')}
               </button>
             )}
             {draftAuthMethod === 'oauth' && selected.definition.oauth && (

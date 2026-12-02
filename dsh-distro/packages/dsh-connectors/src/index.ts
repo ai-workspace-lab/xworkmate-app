@@ -44,6 +44,7 @@ export { applyRoutes } from './routes.ts'
 export { ConnectorsService } from './service.ts'
 export { applyCommands } from './commands.ts'
 export { applyConnectorsTuiSettings, buildConnectorsTuiSection } from './tui-settings.ts'
+export { importLocalVaultToken, readLocalVaultToken, validateVaultBaseUrl } from './vault-local.ts'
 export type * from './types.ts'
 
 function onServiceAvailable(

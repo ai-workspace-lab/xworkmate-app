@@ -155,13 +155,34 @@ export async function importGitHubLocalSso(): Promise<{
   })
 }
 
-export async function testConnectorConnection(id: string): Promise<{
+export async function importVaultLocalToken(payload: {
+  baseUrl?: string | undefined
+  namespace?: string | undefined
+  envRef?: string | undefined
+} = {}): Promise<{
+  imported: { accountLabel: string; source: string; baseUrl: string }
+  connectors: ConnectorView[]
+}> {
+  return requestJson('/plugins/connectors/vault/local-token', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function testConnectorConnection(
+  id: string,
+  override?: {
+    settings?: Record<string, unknown> | undefined
+    token?: string | undefined
+    extra?: Record<string, string> | undefined
+  },
+): Promise<{
   result: { state: string; latencyMs: number; message: string }
   connectors: ConnectorView[]
 }> {
   return requestJson('/plugins/connectors/test', {
     method: 'POST',
-    body: JSON.stringify({ id }),
+    body: JSON.stringify({ id, ...override }),
   })
 }
 
