@@ -22,6 +22,20 @@ export {
   type BrandMarkProps,
   type BrandNameProps,
 } from './brand-mark.js'
+export {
+  XWORKMATE_DISTRO_INFO,
+  DISTRO_PLUGIN_ATTRIBUTIONS,
+  filterPluginAttributions,
+  type DistroInfoSummary,
+  type DistroPluginAttribution,
+  type DistroPluginCategory,
+  type DistroPluginSource,
+} from './distro-attributions.js'
+export {
+  AboutSettingsPage,
+  AboutSectionIcon,
+  ABOUT_PAGE_CSS,
+} from './about-page.js'
 
 /** Host plugin body — browser presentation ships via exports["./client"]. */
 export function apply(): void {}
