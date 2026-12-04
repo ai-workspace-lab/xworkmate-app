@@ -5,6 +5,7 @@
 - [分层架构总览](./xworkmate-layered-architecture.md)
 - [核心模块清单（2026-04-13）](./xworkmate-core-module-inventory-2026-04-13.md)
 - [统一路由架构](./unified-routing-architecture.md)
+- [移动端内核与服务端 PTY 引擎 ADR（Flutter + Xconnect-one + Orca 风格交互）](./mobile-xconnect-pty-architecture-adr.md)
 
 ## 桥接与运行时
 

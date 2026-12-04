@@ -233,3 +233,10 @@ thread storage or in Bridge capability discovery does not expose a direct App
 route. Worker choice and scheduled-task execution stay behind Gateway. Coding
 retains the deployed schemaVersion 1 `code` wire name pending a coordinated
 Bridge/plugin protocol version migration; AutoBot uses native cron RPC.
+
+## Planned Topology Extension (ADR, Pending Implementation): Xconnect-one Mobile ↔ Personal Host Overlay
+
+See [mobile-xconnect-pty-architecture-adr.md](./mobile-xconnect-pty-architecture-adr.md) (Status: Proposed).
+
+- Alongside the server-to-server WireGuard topology (`primary` ↔ `edge`), mobile Flutter clients will reach user-owned remote/desktop hosts (`dsh-host` + `xworkmate-bridge` + `dsh-pty-process-host`) over **Xconnect-one** private overlay addresses managed by `dsh-xconnect-one`.
+- All mobile-to-host requests over Xconnect-one MUST keep explicit `https://` / `wss://` TLS termination (no silent downgrade), honor `X-XWorkmate-Forward-Hop < 3` if forwarded across nodes, and preserve session stickiness for long-lived `pty.*` sessions pinned to the host that spawned the process tree.

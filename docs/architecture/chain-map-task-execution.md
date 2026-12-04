@@ -416,3 +416,12 @@ The desktop/mobile composer has no Provider or Gateway/Agent route choice.
 OpenClaw is the fixed execution provider behind Bridge. Central model selection
 remains in existing settings/catalog controls; removing Provider does not remove
 model configuration or introduce a direct vendor/OAuth route.
+
+## Planned Extension (ADR, Pending Implementation): Mobile Xconnect-one + Server-Side PTY Engine
+
+See [mobile-xconnect-pty-architecture-adr.md](./mobile-xconnect-pty-architecture-adr.md) (Status: Proposed).
+Not yet wired into runtime execution; documented here so Phase 1–3 PRs follow the same protocol boundary:
+
+- Mobile Flutter clients (`lib/shell/`) will connect over **Xconnect-one** (strict `https://` / `wss://`, no credential-in-URL, no TLS downgrade) to the unified managed `/acp/rpc` endpoint without introducing a separate Orca `:6768` RPC protocol or provider-specific URLs.
+- Universal CLI agent PTY execution (`@ai-workspace-lab/dsh-pty-process-host`, zero upstream `@deepseek-ai/dsh*` edits) will be exposed behind `/acp/rpc` via `pty.spawn`, `pty.input`, `pty.resize`, `pty.kill`, `pty.stream` (`after_seq`), `worktree.diff`, and `worktree.annotate`.
+- When Phase 2 lands, update the live call-flow sections above with concrete handler paths and verified test evidence.

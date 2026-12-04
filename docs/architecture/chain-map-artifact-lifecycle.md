@@ -390,3 +390,12 @@ These changes have local contract/widget/build evidence only. Worker execution,
 remote cancellation, tenant isolation, artifacts and reconnect continuity still
 require deployed end-to-end acceptance. Scheduled Bot worker execution also
 requires a trusted hook to prepare its server-created cron session/run scope.
+
+## Planned Execution Lane Invariant (ADR, Pending Implementation): `dsh-pty-process-host`
+
+Per [mobile-xconnect-pty-architecture-adr.md](./mobile-xconnect-pty-architecture-adr.md),
+interactive diffs during a live PTY session are inspected via `worktree.diff`,
+while any persisted task artifacts (`code.diff`, `tests.log`, CLI tool outputs)
+exported from `@ai-workspace-lab/dsh-pty-process-host` MUST still be collected
+into the task-scoped directory `tasks/<safeSessionKey>/<safeRunId>/` so the
+artifact path gap does not recur for universal CLI agents.

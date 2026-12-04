@@ -452,3 +452,13 @@ The desktop/mobile composer has no Provider or Gateway/Agent route choice.
 OpenClaw is the fixed execution provider behind Bridge. Central model selection
 remains in existing settings/catalog controls; removing Provider does not remove
 model configuration or introduce a direct vendor/OAuth route.
+
+### S-Mobile-PTY (Planned — ADR, Pending Implementation): Mobile Xconnect-one Handoff & PTY Cursor Replay
+
+See [mobile-xconnect-pty-architecture-adr.md](./mobile-xconnect-pty-architecture-adr.md) (Status: Proposed).
+Extends `S0` shared-session cursor semantics to mobile CLI PTY takeover over Xconnect-one:
+
+- Each live PTY managed by `@ai-workspace-lab/dsh-pty-process-host` retains a bounded byte ring buffer tagged with monotonically increasing `seq` cursors.
+- When a mobile client switches networks (5G ↔ Wi-Fi) or re-establishes its Xconnect-one tunnel, it re-subscribes via `pty.stream({ ptyId, afterSeq })` on `/acp/rpc`.
+- If `afterSeq` falls behind the ring-buffer eviction floor (`truncatedFromSeq` present), the client discards partial deltas, fetches the latest session/worktree snapshot, and resumes streaming from the new head cursor — matching `S0`'s gap-recovery invariant.
+- Signed-out or missing-token state remains strictly disconnected (`FlutterSecureStorage` only; no stale credential reuse).
