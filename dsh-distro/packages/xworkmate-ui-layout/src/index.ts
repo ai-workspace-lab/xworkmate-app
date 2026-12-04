@@ -47,14 +47,19 @@ export type {
 } from './native-bridge-client.js'
 export {
   CUSTOM_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
+  PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
   AGENT_TEAM_SCENARIO_CATEGORIES,
   CURATED_AGENT_TEAM_SCENARIOS,
+  togglePinnedScenarioId,
+  sortAgentTeamScenariosByPinned,
   filterAgentTeamScenarios,
   mergeAgentTeamScenarios,
   createAgentTeamScenarioCatalogRegistry,
   parseCustomScenarioTemplates,
   readCustomScenarioTemplates,
   writeCustomScenarioTemplates,
+  readPinnedScenarioIds,
+  writePinnedScenarioIds,
   dispatchAgentTeamScenarioLaunch,
 } from './agent-teams-catalog.js'
 export type {

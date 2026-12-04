@@ -12,7 +12,10 @@ import {
   mergeAgentTeamScenarios,
   parseCustomScenarioTemplates,
   readCustomScenarioTemplates,
+  readPinnedScenarioIds,
+  togglePinnedScenarioId,
   writeCustomScenarioTemplates,
+  writePinnedScenarioIds,
   type AgentTeamScenarioCatalogRegistry,
   type AgentTeamScenarioFilterCategory,
   type AgentTeamScenarioTemplate,
@@ -36,6 +39,7 @@ export interface AgentTeamsCatalogSectionProps {
   readonly pluginTemplates?: readonly AgentTeamScenarioTemplate[]
   readonly registry?: AgentTeamScenarioCatalogRegistry
   readonly initialCustomTemplates?: readonly AgentTeamScenarioTemplate[]
+  readonly initialPinnedIds?: readonly string[]
   readonly extraSlotCards?: ReactNode
   readonly onLaunchTemplate?: (template: AgentTeamScenarioTemplate) => void
   readonly onCopyPrompt?: (template: AgentTeamScenarioTemplate, prompt: string) => Promise<boolean> | boolean | void
@@ -64,6 +68,7 @@ export function AgentTeamsCatalogSection({
   pluginTemplates = EMPTY_PLUGIN_TEMPLATES,
   registry,
   initialCustomTemplates,
+  initialPinnedIds,
   extraSlotCards,
   onLaunchTemplate,
   onCopyPrompt,
@@ -76,6 +81,7 @@ export function AgentTeamsCatalogSection({
   const [customTemplates, setCustomTemplates] = useState<readonly AgentTeamScenarioTemplate[]>(
     () => initialCustomTemplates ?? [],
   )
+  const [pinnedIds, setPinnedIds] = useState<readonly string[]>(() => initialPinnedIds ?? [])
   const [importOpen, setImportOpen] = useState(false)
   const [importDraft, setImportDraft] = useState('')
   const [importError, setImportError] = useState<string | null>(null)
@@ -88,15 +94,29 @@ export function AgentTeamsCatalogSection({
   )
 
   useEffect(() => {
-    if (initialCustomTemplates !== undefined) return
-    const loaded = readCustomScenarioTemplates(storage)
-    if (loaded.length > 0) {
-      setCustomTemplates(loaded)
+    if (initialCustomTemplates === undefined) {
+      const loaded = readCustomScenarioTemplates(storage)
+      if (loaded.length > 0) {
+        setCustomTemplates(loaded)
+      }
     }
-  }, [initialCustomTemplates, storage])
+    if (initialPinnedIds === undefined) {
+      const loadedPins = readPinnedScenarioIds(storage)
+      if (loadedPins.length > 0) {
+        setPinnedIds(loadedPins)
+      }
+    }
+  }, [initialCustomTemplates, initialPinnedIds, storage])
 
   const allTemplates = mergeAgentTeamScenarios(curatedTemplates, customTemplates, subscribedPluginTemplates)
-  const filteredTemplates = filterAgentTeamScenarios(allTemplates, { category, query })
+  const filteredTemplates = filterAgentTeamScenarios(allTemplates, { category, query, pinnedIds })
+  const pinnedSet = new Set(pinnedIds)
+
+  const handleTogglePin = (templateId: string): void => {
+    const nextPinned = togglePinnedScenarioId(pinnedIds, templateId)
+    setPinnedIds(nextPinned)
+    writePinnedScenarioIds(nextPinned, storage)
+  }
 
   const handleImportSubmit = (): void => {
     const result = parseCustomScenarioTemplates(importDraft)
@@ -197,6 +217,9 @@ export function AgentTeamsCatalogSection({
         <div className="xw-catalog-filters" role="tablist" aria-label={isZh ? '场景分类' : 'Scenario Categories'}>
           {AGENT_TEAM_SCENARIO_CATEGORIES.map((cat) => {
             const active = category === cat.id
+            const baseLabel = isZh ? cat.labelZh : cat.labelEn
+            const label =
+              cat.id === 'pinned' && pinnedIds.length > 0 ? `${baseLabel} (${pinnedIds.length})` : baseLabel
             return (
               <button
                 key={cat.id}
@@ -207,7 +230,7 @@ export function AgentTeamsCatalogSection({
                 data-xw-scenario-filter={cat.id}
                 onClick={() => setCategory(cat.id)}
               >
-                {isZh ? cat.labelZh : cat.labelEn}
+                {label}
               </button>
             )
           })}
@@ -278,7 +301,15 @@ export function AgentTeamsCatalogSection({
 
       {filteredTemplates.length === 0 ? (
         <div className="xw-catalog-empty" data-xw-scenario-empty="true">
-          <span>{isZh ? '没有匹配的场景模板。' : 'No matching scenario templates.'}</span>
+          <span>
+            {category === 'pinned'
+              ? isZh
+                ? '尚未置顶任何场景模板，点击卡片右上角「置顶」即可固定常用模板。'
+                : 'No pinned templates yet. Click "Pin" on any card to keep it at the top.'
+              : isZh
+                ? '没有匹配的场景模板。'
+                : 'No matching scenario templates.'}
+          </span>
           <button
             type="button"
             className="xw-chip-btn"
@@ -287,7 +318,7 @@ export function AgentTeamsCatalogSection({
               setQuery('')
             }}
           >
-            {isZh ? '重置筛选' : 'Reset Filters'}
+            {category === 'pinned' ? (isZh ? '查看全部场景' : 'View All') : (isZh ? '重置筛选' : 'Reset Filters')}
           </button>
         </div>
       ) : (
@@ -298,13 +329,15 @@ export function AgentTeamsCatalogSection({
             const deliverable = isZh ? template.deliverableZh : template.deliverableEn
             const badge = isZh ? template.badgeZh : template.badgeEn
             const isCopied = copiedId === template.id
+            const isPinned = pinnedSet.has(template.id)
 
             return (
               <article
                 key={template.id}
-                className="xw-scenario-card"
+                className={`xw-scenario-card${isPinned ? ' is-pinned' : ''}`}
                 data-xw-scenario-card={template.id}
                 data-xw-scenario-category={template.category}
+                data-xw-scenario-pinned={isPinned ? 'true' : 'false'}
               >
                 <div className="xw-scenario-card-meta">
                   <span className="xw-scenario-badge">{badge}</span>
@@ -313,28 +346,40 @@ export function AgentTeamsCatalogSection({
                       {isZh ? '人工审批闸门' : 'Human Gate'}
                     </span>
                   )}
-                  {template.source === 'plugin' && (
-                    <span
-                      className="xw-scenario-plugin-source-chip"
-                      data-xw-scenario-plugin-source={template.ownerPluginId ?? 'plugin'}
-                    >
-                      {template.ownerPluginId ?? (isZh ? '插件扩展' : 'Plugin')}
-                    </span>
-                  )}
-                  {template.source === 'custom' && (
-                    <span className="xw-scenario-custom-wrap">
-                      <span className="xw-scenario-custom-chip">{isZh ? '自定义' : 'Custom'}</span>
-                      <button
-                        type="button"
-                        className="xw-scenario-remove-btn"
-                        data-xw-scenario-remove={template.id}
-                        aria-label={isZh ? `删除自定义模板 ${title}` : `Remove custom template ${title}`}
-                        onClick={() => handleRemoveCustom(template.id)}
+                  <span className="xw-scenario-meta-right">
+                    {template.source === 'plugin' && (
+                      <span
+                        className="xw-scenario-plugin-source-chip"
+                        data-xw-scenario-plugin-source={template.ownerPluginId ?? 'plugin'}
                       >
-                        ×
-                      </button>
-                    </span>
-                  )}
+                        {template.ownerPluginId ?? (isZh ? '插件扩展' : 'Plugin')}
+                      </span>
+                    )}
+                    {template.source === 'custom' && (
+                      <span className="xw-scenario-custom-wrap">
+                        <span className="xw-scenario-custom-chip">{isZh ? '自定义' : 'Custom'}</span>
+                        <button
+                          type="button"
+                          className="xw-scenario-remove-btn"
+                          data-xw-scenario-remove={template.id}
+                          aria-label={isZh ? `删除自定义模板 ${title}` : `Remove custom template ${title}`}
+                          onClick={() => handleRemoveCustom(template.id)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className={`xw-scenario-pin-btn${isPinned ? ' is-pinned' : ''}`}
+                      data-xw-scenario-pin={template.id}
+                      aria-pressed={isPinned}
+                      title={isPinned ? (isZh ? '取消置顶' : 'Unpin') : (isZh ? '置顶到前列' : 'Pin to top')}
+                      onClick={() => handleTogglePin(template.id)}
+                    >
+                      {isPinned ? (isZh ? '★ 已置顶' : '★ Pinned') : (isZh ? '☆ 置顶' : '☆ Pin')}
+                    </button>
+                  </span>
                 </div>
 
                 <h4 className="xw-scenario-title">{title}</h4>

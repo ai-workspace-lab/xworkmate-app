@@ -231,11 +231,41 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
   background: var(--xw-surface-secondary, #F8FAFC);
 }
+.xw-scenario-card.is-pinned {
+  border-color: var(--xw-accent-primary, #0B57D0);
+  box-shadow: 0 2px 10px rgba(11, 87, 208, 0.08);
+}
 .xw-scenario-card-meta {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+.xw-scenario-meta-right {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.xw-scenario-pin-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--xw-border-subtle, #CBD5E1);
+  background: var(--xw-surface-primary, #FFFFFF);
+  color: var(--xw-text-secondary, #667085);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.xw-scenario-pin-btn:hover {
+  background: var(--xw-hover-bg, #EAEEF6);
+  color: var(--xw-text-primary, #1C1B1F);
+}
+.xw-scenario-pin-btn.is-pinned {
+  background: var(--xw-accent-muted, #E8F0FB);
+  border-color: var(--xw-accent-primary, #0B57D0);
+  color: var(--xw-accent-primary, #0B57D0);
+  font-weight: 600;
 }
 .xw-scenario-badge {
   font-size: 11px;
@@ -257,7 +287,6 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
 }
 .xw-scenario-custom-chip {
   font-size: 11px;
@@ -273,7 +302,6 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   border: 1px solid var(--xw-border-subtle, #CBD5E1);
   background: var(--xw-surface-primary, #FFFFFF);
   color: var(--xw-text-secondary, #667085);
-  margin-left: auto;
 }
 .xw-scenario-remove-btn {
   border: none;

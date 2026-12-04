@@ -11,7 +11,7 @@ export type AgentTeamScenarioCategory =
   | 'data'
   | 'research'
 
-export type AgentTeamScenarioFilterCategory = 'all' | AgentTeamScenarioCategory
+export type AgentTeamScenarioFilterCategory = 'all' | 'pinned' | AgentTeamScenarioCategory
 
 export interface AgentTeamRoleSpec {
   readonly id: string
@@ -60,6 +60,7 @@ export interface AgentTeamScenarioLaunchOutcome {
 export interface AgentTeamScenarioFilter {
   readonly category?: AgentTeamScenarioFilterCategory
   readonly query?: string
+  readonly pinnedIds?: readonly string[]
 }
 
 export interface ScenarioCategoryMeta {
@@ -69,6 +70,7 @@ export interface ScenarioCategoryMeta {
 }
 
 export const CUSTOM_AGENT_TEAM_SCENARIOS_STORAGE_KEY = 'xworkmate.agent-teams.custom-catalog.v1'
+export const PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY = 'xworkmate.agent-teams.pinned-ids.v1'
 
 const VALID_CATEGORIES: ReadonlySet<AgentTeamScenarioCategory> = new Set([
   'sre',
@@ -81,6 +83,7 @@ const VALID_CATEGORIES: ReadonlySet<AgentTeamScenarioCategory> = new Set([
 
 export const AGENT_TEAM_SCENARIO_CATEGORIES: readonly ScenarioCategoryMeta[] = Object.freeze([
   { id: 'all', labelZh: '全部场景', labelEn: 'All' },
+  { id: 'pinned', labelZh: '已置顶', labelEn: 'Pinned' },
   { id: 'sre', labelZh: 'SRE 闭环', labelEn: 'SRE Ops' },
   { id: 'automation', labelZh: '定时巡检', labelEn: 'Automation' },
   { id: 'engineering', labelZh: '工程协同', labelEn: 'Engineering' },
@@ -307,15 +310,67 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
   },
 ])
 
+export function normalizePinnedScenarioIds(pinnedIds: readonly string[]): readonly string[] {
+  const seen = new Set<string>()
+  const normalized: string[] = []
+  for (const rawId of pinnedIds) {
+    if (typeof rawId !== 'string') continue
+    const id = rawId.trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    normalized.push(id)
+  }
+  return normalized
+}
+
+export function togglePinnedScenarioId(pinnedIds: readonly string[], templateId: string): readonly string[] {
+  const id = templateId.trim()
+  const normalized = normalizePinnedScenarioIds(pinnedIds)
+  if (!id) return normalized
+  if (normalized.includes(id)) {
+    return normalized.filter((item) => item !== id)
+  }
+  return [...normalized, id]
+}
+
+export function sortAgentTeamScenariosByPinned(
+  scenarios: readonly AgentTeamScenarioTemplate[],
+  pinnedIds: readonly string[],
+): readonly AgentTeamScenarioTemplate[] {
+  const normalizedPins = normalizePinnedScenarioIds(pinnedIds)
+  if (normalizedPins.length === 0) return scenarios
+
+  const pinRank = new Map<string, number>()
+  normalizedPins.forEach((id, index) => {
+    pinRank.set(id, index)
+  })
+
+  const pinnedItems: AgentTeamScenarioTemplate[] = []
+  const unpinnedItems: AgentTeamScenarioTemplate[] = []
+  for (const item of scenarios) {
+    if (pinRank.has(item.id)) {
+      pinnedItems.push(item)
+    } else {
+      unpinnedItems.push(item)
+    }
+  }
+  pinnedItems.sort((a, b) => (pinRank.get(a.id) ?? 0) - (pinRank.get(b.id) ?? 0))
+  return [...pinnedItems, ...unpinnedItems]
+}
+
 export function filterAgentTeamScenarios(
   scenarios: readonly AgentTeamScenarioTemplate[],
   filter: AgentTeamScenarioFilter,
 ): readonly AgentTeamScenarioTemplate[] {
   const category = filter.category ?? 'all'
   const query = (filter.query ?? '').trim().toLowerCase()
+  const normalizedPins = normalizePinnedScenarioIds(filter.pinnedIds ?? [])
+  const pinnedSet = new Set(normalizedPins)
 
-  return scenarios.filter((item) => {
-    if (category !== 'all' && item.category !== category) {
+  const matched = scenarios.filter((item) => {
+    if (category === 'pinned') {
+      if (!pinnedSet.has(item.id)) return false
+    } else if (category !== 'all' && item.category !== category) {
       return false
     }
     if (!query) {
@@ -337,6 +392,8 @@ export function filterAgentTeamScenarios(
     ]
     return searchableFields.some((field) => field.toLowerCase().includes(query))
   })
+
+  return sortAgentTeamScenariosByPinned(matched, normalizedPins)
 }
 
 /**
@@ -629,6 +686,42 @@ export function writeCustomScenarioTemplates(
     return true
   } catch (error) {
     console.warn('[xworkmate-ui-layout] Failed saving custom AgentTeams catalog:', error)
+    return false
+  }
+}
+
+export function readPinnedScenarioIds(storage?: Pick<Storage, 'getItem'> | null): readonly string[] {
+  const target = storage !== undefined ? storage : resolveBrowserStorage(undefined)
+  if (!target) return []
+  try {
+    const raw = target.getItem(PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY)
+    if (!raw || !raw.trim()) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      console.warn('[xworkmate-ui-layout] Ignoring malformed pinned AgentTeams ids (expected array).')
+      return []
+    }
+    return normalizePinnedScenarioIds(parsed.filter((item): item is string => typeof item === 'string'))
+  } catch (error) {
+    console.warn('[xworkmate-ui-layout] Failed reading pinned AgentTeams scenario ids:', error)
+    return []
+  }
+}
+
+export function writePinnedScenarioIds(
+  pinnedIds: readonly string[],
+  storage?: Pick<Storage, 'setItem'> | null,
+): boolean {
+  const target = storage !== undefined ? storage : resolveBrowserStorage(undefined)
+  if (!target) return false
+  try {
+    target.setItem(
+      PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
+      JSON.stringify(normalizePinnedScenarioIds(pinnedIds)),
+    )
+    return true
+  } catch (error) {
+    console.warn('[xworkmate-ui-layout] Failed saving pinned AgentTeams scenario ids:', error)
     return false
   }
 }

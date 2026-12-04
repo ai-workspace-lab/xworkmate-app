@@ -6,13 +6,18 @@ import {
   AgentTeamsCatalogSection,
   CURATED_AGENT_TEAM_SCENARIOS,
   CUSTOM_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
+  PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
   createAgentTeamScenarioCatalogRegistry,
   dispatchAgentTeamScenarioLaunch,
   filterAgentTeamScenarios,
   mergeAgentTeamScenarios,
   parseCustomScenarioTemplates,
   readCustomScenarioTemplates,
+  readPinnedScenarioIds,
+  sortAgentTeamScenariosByPinned,
+  togglePinnedScenarioId,
   writeCustomScenarioTemplates,
+  writePinnedScenarioIds,
   type AgentTeamScenarioTemplate,
 } from '../src/index.js'
 
@@ -56,6 +61,7 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     ])
     expect(AGENT_TEAM_SCENARIO_CATEGORIES.map((c) => c.id)).toEqual([
       'all',
+      'pinned',
       'sre',
       'automation',
       'engineering',
@@ -318,5 +324,60 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     expect(listener).toHaveBeenCalledTimes(2)
     expect(registry.getPluginTemplates()).toHaveLength(0)
     expect(registry.getSnapshot()).toHaveLength(6)
+  })
+
+  it('supports user-customizable pin selection, persistent pin order, pinned-first sorting, and SSR markers', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let pins: readonly string[] = []
+    pins = togglePinnedScenarioId(pins, 'indie-content-factory')
+    pins = togglePinnedScenarioId(pins, 'sre-closed-loop')
+    expect(pins).toEqual(['indie-content-factory', 'sre-closed-loop'])
+
+    const sorted = sortAgentTeamScenariosByPinned(CURATED_AGENT_TEAM_SCENARIOS, pins)
+    expect(sorted.map((item) => item.id).slice(0, 3)).toEqual([
+      'indie-content-factory',
+      'sre-closed-loop',
+      'daily-briefing-cron',
+    ])
+
+    expect(
+      filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, {
+        category: 'pinned',
+        pinnedIds: pins,
+      }).map((item) => item.id),
+    ).toEqual(['indie-content-factory', 'sre-closed-loop'])
+
+    pins = togglePinnedScenarioId(pins, 'indie-content-factory')
+    expect(pins).toEqual(['sre-closed-loop'])
+
+    const store = new Map<string, string>()
+    const fakeStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value)
+      },
+    }
+    expect(writePinnedScenarioIds(['indie-content-factory', 'sre-closed-loop', 'sre-closed-loop'], fakeStorage)).toBe(true)
+    expect(readPinnedScenarioIds(fakeStorage)).toEqual(['indie-content-factory', 'sre-closed-loop'])
+
+    store.set(PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY, '{not-json')
+    expect(readPinnedScenarioIds(fakeStorage)).toEqual([])
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+
+    const htmlPinned = renderToStaticMarkup(
+      createElement(AgentTeamsCatalogSection, {
+        locale: 'zh',
+        initialPinnedIds: ['indie-content-factory', 'sre-closed-loop'],
+      }),
+    )
+    expect(htmlPinned).toContain('已置顶 (2)')
+    expect(htmlPinned).toContain('data-xw-scenario-pinned="true"')
+    expect(htmlPinned).toContain('data-xw-scenario-pin="indie-content-factory"')
+    const firstCardIdx = htmlPinned.indexOf('data-xw-scenario-card="indie-content-factory"')
+    const secondCardIdx = htmlPinned.indexOf('data-xw-scenario-card="sre-closed-loop"')
+    const thirdCardIdx = htmlPinned.indexOf('data-xw-scenario-card="daily-briefing-cron"')
+    expect(firstCardIdx).toBeGreaterThan(-1)
+    expect(firstCardIdx).toBeLessThan(secondCardIdx)
+    expect(secondCardIdx).toBeLessThan(thirdCardIdx)
   })
 })
