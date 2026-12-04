@@ -1,6 +1,6 @@
 # Secure Development Rules
 
-This project ships a Flutter desktop/mobile client that connects to an OpenClaw gateway and handles user-provided credentials, native entitlements, and file attachments. Treat auth, secret handling, storage, transport, and packaging as security-sensitive by default.
+This project ships a Flutter desktop/mobile client that connects to the XWorkmate DSH host and managed `xworkmate-bridge` over Xconnect-one, and handles user-provided credentials, native entitlements, and file attachments. Treat auth, secret handling, storage, transport, and packaging as security-sensitive by default.
 
 ## 1. Configuration And Secrets
 

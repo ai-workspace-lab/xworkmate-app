@@ -1,213 +1,137 @@
-# ADR: XWorkmate Mobile Kernel Architecture (Flutter Thin Shell + Xconnect-one + Server-Side PTY Engine + Orca-Inspired Mobile UI)
+# ADR: XWorkmate Unified Mobile & Remote Architecture (Flutter Thin Shell + DSH Plugins + Xconnect-one + `dsh-mobile-plugin` Patterns + Orca PTY Engine & Mobile UI)
 
-- **Status**: Proposed
+- **Status**: Accepted (Phase 1 In Progress)
 - **Date**: 2026-12-04
 - **Owner**: XWorkmate maintainers
-- **Scope / Participating Repos**: `xworkmate-app`, `dsh-distro` (embedded in `xworkmate-app/dsh-distro`), `xworkmate-bridge`, `xconnect-one`
-- **Reference Evaluation Target**: `https://github.com/haitaopanhq/orca` (`stablyai/orca` fork, MIT License)
+- **Scope / Participating Repos**: `xworkmate-app`, `dsh-distro` (`xworkmate-app/dsh-distro`), `xworkmate-bridge`, `xconnect-one`
+- **Reference Evaluations**:
+  - [`haitaopanhq/orca`](https://github.com/haitaopanhq/orca) (`stablyai/orca` fork, MIT License)
+  - [`WNLUO/dsh-mobile-plugin`](https://github.com/WNLUO/dsh-mobile-plugin) (`dsh-mobile-plugin@0.5.160`, MIT License, `engines.dsh >= 0.2.0-0`)
 
 ---
 
-## 1. Context
+## 1. Context & Architectural Reset
 
-XWorkmate.app needs a production-grade mobile experience (iOS & Android) that allows users to monitor and steer remote AI coding agents, AgentTeams workflows, and SRE 4-Bot closed-loop approvals while away from their desktop — over the user's private **Xconnect-one** zero-trust overlay network.
+XWorkmate.app has migrated its desktop shell to **Flutter Thin Shell (`lib/shell/`) + DeepSeek Harness (`@deepseek-ai/dsh@0.2.2-rc.5`) plugin distro (`dsh-distro/packages/`)**, with private cross-device connectivity owned by **`Xconnect-one` (`@ai-workspace-lab/dsh-xconnect-one`)**.
 
-We evaluated [`haitaopanhq/orca`](https://github.com/haitaopanhq/orca) to determine whether its mobile application (`mobile/`) or runtime should be adopted as the mobile kernel for XWorkmate.app.
+At the same time:
+- Legacy **OpenClaw** components (`openclaw.svc.plus`, `openclaw-multi-session-plugins`, `~/.openclaw/`) are **decommissioned with zero backward compatibility**.
+- We evaluated two external open-source ecosystems — **`haitaopanhq/orca`** and **`WNLUO/dsh-mobile-plugin`** — to synthesize a single, clean, React-Native-free mobile and remote execution architecture.
 
-### 1.1 Observed Facts: `haitaopanhq/orca`
+### 1.1 Evaluation of `haitaopanhq/orca` (MIT)
 
-- **Desktop**: Electron + Vite + TypeScript (`electron.vite.config.ts`), hosting a local mobile WebSocket RPC server on port `6768`.
-- **Mobile (`mobile/`)**: React Native + Expo (`expo ~58`, `react-native 0.88.1`, `expo-router`, `react-native-libsodium`, `react-native-webview` embedding `@xterm/xterm`). It is a **companion thin client**, not an on-device agent runtime.
-- **Server-Side Execution (`src/packages/process-host`)**: A zero-Electron, pure-Node (`Node 18+`) process management package owning subprocess/PTY spawning, bounded byte output sinks, cancellation, and POSIX/Windows process-tree termination. This layer — not `mobile/` — is what enables Orca to run arbitrary CLI agents (Claude Code, Codex, Grok, Antigravity, Gemini, OpenCode, etc.).
-- **Mobile UI Ergonomics (`mobile/app/`, `mobile/src/`)**: Strong mobile-first patterns including Host-First multi-machine navigation (`host-catalog`, `pair-scan`, `connection-log`), `Needs You` priority notifications, single-session `Chat ↔ Terminal` switching with mobile terminal soft-keys (`terminal-keys.tsx`), and right-drawer Git diff review with line-level annotations (`right-drawer`, `source-control`).
+- **Rejected as Mobile Kernel**: `orca/mobile` is a React Native + Expo (`expo ~58`, `react-native 0.88.1`) companion app hard-wired to Orca's proprietary WebSocket RPC (`ws://<host>:6768`). Adopting it would split XWorkmate into two UI/native stacks (Flutter + RN) and discard all existing DSH plugins (`dsh-agent-teams`, `dsh-sre-agent-loop`, `dsh-xconnect-one`, `xworkmate-ui-brand`).
+- **Adopted — Server-Side PTY Engine (`@orca/process-host`)**: Zero-Electron, pure-Node (`Node 18+`) process management owning `process-spec`, `bounded-output-sink` (bounded byte ring buffer), cancellation, and POSIX/Windows `process-tree-termination`. This enables running *any* terminal CLI agent (Claude Code, Codex, Grok, Antigravity, Gemini, OpenCode, Qwen, etc.) safely on desktop/remote hosts.
+- **Adopted — Mobile UI Ergonomics (`mobile/app/`, `mobile/src/`)**: Host-First multi-node switching (`host-catalog`, `pair-scan`, `connection-log`), `Needs You` priority inbox, single-session `Chat ↔ Terminal` toggle with mobile soft-key accessory bar (`Esc`, `Tab`, `Ctrl+C`, arrows), and right-drawer Git Diff review with line-level annotations.
 
-### 1.2 Observed Facts: Current `xworkmate-app`
+### 1.2 Evaluation of `WNLUO/dsh-mobile-plugin` (MIT, `dsh >= 0.2.0-0`)
 
-- **Thin Flutter Shell (`lib/shell/`)**:
-  - `lib/shell/shell_app.dart` (`XWorkmateShellApp`) and `lib/shell/shell_webview_page.dart` (`ShellWebViewPage` + `NativeBridgeDispatcher`) already provide a clean Flutter cross-platform container.
-  - `lib/shell/dsh_runtime_supervisor.dart` already distinguishes desktop mode (local Node DSH host) vs. mobile mode (`_startMobileMode()`, enforcing strict `https://` remote endpoints without embedded credentials).
-- **DSH Plugin Ecosystem (`dsh-distro/packages/`)**:
-  - Upstream `@deepseek-ai/dsh*` kernel remains **strictly unmodified**.
-  - Built-in XWorkmate plugins already include `@ai-workspace-lab/dsh-xconnect-one`, `dsh-agent-teams`, `dsh-bridge-connector`, `dsh-subagent-antigravity`, `dsh-subagent-claude-code`, `xworkmate-ui-brand` (8 Theme Style Templates including `iOS 玻璃主题` and `Android 系统主题`), and `xworkmate-ui-layout` (Visual AgentTeams Scenario Catalog + SRE 4-Bot Closed-Loop view).
-- **Unified Control Plane**: All managed remote execution routes through `xworkmate-bridge` over `/acp/rpc` with explicit security and session-recovery contracts (see [chain-map-task-execution.md](./chain-map-task-execution.md) and [chain-map-session-recovery.md](./chain-map-session-recovery.md)).
+- **Strong Complementary Fit for DSH-Native Mobile APIs**:
+  - Native `dsh 0.2.x` plugin requiring **zero upstream `@deepseek-ai/dsh*` modifications**.
+  - Exposes a clean, documented `/api/mobile/v1` REST + SSE (`/api/mobile/v1/events/stream`) contract covering DSH sessions, workspaces, streaming tool calls, approval prompts, queued interjections, Git status/diff/commit, files, models, plugins, schedules, and subagents.
+  - Provides **Protocol v2 QR Pairing** (32-byte one-time ticket → `HKDF-SHA256` → `AES-256-GCM` sealed pairing handshake) and a **3-tier least-privilege device permission model**:
+    - `readonly` — read sessions and files only; no sends, approvals, or writes.
+    - `approve` — view sessions/files + approve/answer agent prompts; no direct file writes or config changes.
+    - `full` — full workspace read/write, plugin/model management, and PTY control.
+- **Explicit Guardrails When Adopting / Referencing `dsh-mobile-plugin`**:
+  - **Disable third-party cloud relay (`wnluo.com`) & npm auto-update**: All mobile-to-host traffic rides exclusively over **Xconnect-one** (`https://` / `wss://`), never touching third-party relay servers.
+  - **Scope boundary**: `dsh-mobile-plugin` intentionally excludes raw shell/PTY takeover to limit lost-device blast radius; universal CLI PTY sessions are therefore isolated in `@ai-workspace-lab/dsh-pty-process-host` and gated by explicit host permission tier (`full` or approved session).
 
-### 1.3 Options Considered
+### 1.3 Decommissioning of OpenClaw (No Backward Compatibility)
 
-| Option | Summary | Verdict | Rationale |
-| :--- | :--- | :--- | :--- |
-| **Option 1: Adopt `orca/mobile` as mobile kernel** | Embed or ship Orca's React Native/Expo app talking to `ws://<xconnect-ip>:6768` | **Rejected** | Introduces a second UI/native build stack (React Native/Expo alongside Flutter); locks mobile to Orca's proprietary `:6768` RPC protocol; cannot render or reuse existing DSH plugins (`dsh-agent-teams`, `dsh-sre-agent-loop`, `xworkmate-ui-brand`). |
-| **Option 2: Flutter + Xconnect-one direct to DSH/Bridge only (Plan A)** | Extend existing Flutter shell to connect over Xconnect-one to `xworkmate-bridge` & DSH | **Partial** | Preserves 100% DSH ecosystem and single Flutter stack, but lacks universal CLI PTY management, lossless mobile terminal replay, and mobile-first ergonomics. |
-| **Option 3: Fused Plan A + Plan B + Orca Mobile UI** | Keep **Flutter + Xconnect-one** direct to **DSH / Bridge (`/acp/rpc`)**, borrow **Orca's `process-host` PTY engine** on the server side, and implement **Orca-inspired mobile UI ergonomics** natively in Flutter | **Selected** | Zero upstream DSH modification; zero protocol translation layer; 100% reuse of existing plugins/auth/themes; gains universal CLI agent PTY streaming and best-in-class mobile takeover UX. |
-
----
-
-## 2. Decision
-
-We adopt **Option 3 (Fused Plan A + Plan B + Orca-Inspired Mobile UI)** as the canonical architecture for XWorkmate Mobile:
-
-1. **Mobile Client Kernel stays Flutter (`lib/shell/`)**: XWorkmate iOS and Android ship as a single Flutter application managing the **Xconnect-one** overlay tunnel, APNs/FCM push notifications, `FlutterSecureStorage` credentials, native Orca-inspired mobile UX, and a scoped `ShellWebViewPage` for `xterm.js` terminal streams and complex DSH plugin views.
-2. **Remote Transport uses Xconnect-one with Strict TLS**: Mobile devices reach desktop/remote XWorkmate hosts over the user's **Xconnect-one** overlay network, keeping `https://` / `wss://` explicit end-to-end with zero silent TLS downgrade.
-3. **Server-Side Universal CLI PTY Engine (`@ai-workspace-lab/dsh-pty-process-host`)**: A pure-Node (zero Electron dependency) DSH/Bridge execution package modeled after `@orca/process-host` provides managed PTY sessions, bounded ring buffers with monotonic `seq` cursors, POSIX/Windows process-tree cleanup, and Git worktree diff/annotation primitives — exposed exclusively through the unified managed `/acp/rpc` and streaming WS/SSE surface.
-4. **Zero Upstream Kernel Modification**: Upstream `@deepseek-ai/dsh*` packages remain untouched; all extensions live in `lib/`, `dsh-distro/packages/`, and `xworkmate-bridge`.
+Per `AGENTS.md` (**Backward Compatibility Policy**):
+- `openclaw.svc.plus` (port `18789`), `~/.openclaw/`, and `openclaw-multi-session-plugins` are **removed** from XWorkmate's architecture, chain maps, and active plans.
+- No OpenClaw gateway routes, compatibility adapters, legacy `openclawSessionKey` mappings, or fallback paths are retained.
 
 ---
 
-## 3. System Architecture
+## 2. Unified Architecture Blueprint
 
 ```mermaid
 flowchart TB
-    subgraph Mobile["XWorkmate Mobile (Flutter: iOS / Android)"]
-        UI["Orca-Inspired Mobile UI (Flutter Native + 8 Theme Templates)"]
-        HostHub["Host Hub (Xconnect-one Nodes, QR Pairing, Connection Log)"]
-        NeedsYou["Needs You Inbox (SRE Gates, Agent Prompts, PR Approvals)"]
-        SessionView["Session Canvas (Chat UI <-> WebView xterm.js + Soft-Key Bar)"]
+    subgraph Mobile["XWorkmate Mobile (Flutter Single Codebase: iOS / Android)"]
+        HostHub["Host Hub (Xconnect-one Multi-Node Catalog, QR Pair, Diagnose Log)"]
+        NeedsYou["Needs You Inbox (SRE 4-Bot Gates, Agent Prompts, PR Approvals)"]
+        Canvas["Session Canvas (Chat UI <-> WebView xterm.js + Soft-Key Bar)"]
         DiffDrawer["Right Drawer (Git Worktree Diff + Line-Level Annotations)"]
-        Shell["Flutter Thin Shell (DshRuntimeSupervisor, SecureStorage, Push, Xconnect-one VPN)"]
+        FullWeb["On-Demand Full DSH WebView (100% Existing DSH Plugins & 8 Themes)"]
+        Shell["Flutter Thin Shell (DshRuntimeSupervisor, ShellSecureStore, Push, Xconnect-one VPN)"]
     end
 
-    subgraph Overlay["Xconnect-one Private Overlay Network"]
-        Tunnel["Encrypted Overlay Tunnel (Strict HTTPS / WSS, No Credential-in-URL)"]
+    subgraph Overlay["Xconnect-one Private Overlay (Zero Third-Party Relay)"]
+        Tunnel["Strict HTTPS / WSS Tunnel (No Embedded UserInfo, No TLS Downgrade)"]
     end
 
-    subgraph Remote["Remote Execution Plane (macOS / Linux Desktop / Cloud Host)"]
+    subgraph Remote["Remote Execution Plane (macOS / Linux Desktop / Cloud Node)"]
         Bridge["xworkmate-bridge (Unified /acp/rpc + WS/SSE + after_seq Replay)"]
-        DshHost["DSH Host (Unmodified Upstream @deepseek-ai/dsh Kernel)"]
-        Plugins["Existing DSH Plugins (dsh-xconnect-one, dsh-agent-teams, dsh-sre-agent-loop, xworkmate-ui-brand)"]
-        PtyHost["dsh-pty-process-host (Managed PTY, Bounded Ring Buffer, Process-Tree Kill, Worktree Diff)"]
-        Agents["Universal CLI Agents (Claude Code, Codex, Grok, Antigravity, Gemini, OpenCode, Any CLI)"]
+        DshHost["DSH Host (Unmodified Upstream @deepseek-ai/dsh@0.2.x Kernel)"]
+        MobileApi["DSH Mobile API Layer (/api/mobile/v1 + readonly/approve/full Tiers)"]
+        DshPlugins["XWorkmate DSH Plugins (dsh-xconnect-one, dsh-agent-teams, dsh-sre-agent-loop, xworkmate-ui-brand)"]
+        PtyHost["dsh-pty-process-host (Orca-Inspired: process-spec, bounded ring buffer, process-tree kill)"]
+        CliAgents["Universal CLI Agents (Claude Code, Codex, Grok, Antigravity, Gemini, OpenCode, Any CLI)"]
     end
 
-    UI --> HostHub
-    UI --> NeedsYou
-    UI --> SessionView
-    UI --> DiffDrawer
     HostHub --> Shell
     NeedsYou --> Shell
-    SessionView --> Shell
+    Canvas --> Shell
     DiffDrawer --> Shell
+    FullWeb --> Shell
 
-    Shell -->|"HTTPS / WSS over Xconnect-one"| Tunnel
+    Shell -->|"Strict HTTPS / WSS"| Tunnel
     Tunnel --> Bridge
+    Tunnel --> MobileApi
     Bridge --> DshHost
-    DshHost --> Plugins
+    MobileApi --> DshHost
+    DshHost --> DshPlugins
     Bridge --> PtyHost
     DshHost --> PtyHost
-    PtyHost -->|"Detached Process Group + Isolated Worktree"| Agents
+    PtyHost -->|"Detached Process Group + Worktree"| CliAgents
 ```
 
 ---
 
-## 4. Detailed Component Design
+## 3. Component Breakdown
 
-### 4.1 Layer 1: Flutter Mobile Shell & Orca-Inspired UI (`lib/shell/` + Mobile Feature Modules)
+### 3.1 Flutter Mobile Thin Shell & Orca-Style UI (`lib/mobile/` + `lib/shell/`)
 
-All mobile UI follows the repo's **no-`part`** closure convention (`docs/architecture/refactor-style-no-part-adr.md`) and inherits XWorkmate's **8 Theme Style Templates** (defaulting `Auto` to `iOS 玻璃主题` on iOS and `Android 系统主题` on Android):
+Strictly follows **no-`part`** closure organization (`docs/architecture/refactor-style-no-part-adr.md`):
 
-1. **Host-First Multi-Node Catalog** (inspired by Orca `host-catalog`, `pair-scan`, `connection-log`):
-   - Upgrade `DshRuntimeSupervisor._startMobileMode()` in `lib/shell/dsh_runtime_supervisor.dart` from a single static `remoteEndpointUri` to a persistent `MobileHostCatalog` backed by `dsh-xconnect-one` overlay node descriptors (e.g., Mac Studio, Linux Dev Box, Cloud VM).
-   - Provide QR/invite-token pairing compatible with `XConnectOneJoinInput` (`dsh-distro/packages/dsh-xconnect-one/src/types.ts`) and an in-app **Connection Log / Diagnose** sheet mapping to `XConnectOneDiagnoseResult`.
-   - Switching active host disconnects previous live streams cleanly before re-attaching; no cross-host credential bleed.
-2. **"Needs You" Priority Home** (inspired by Orca `home`, `notifications`):
-   - Replace desktop left-rail navigation with a mobile-first home layout prioritizing actionable items:
-     - **Needs You Queue**: SRE 4-Bot human approval gates (`待人审`), blocked CLI agent questions, and Draft PR review prompts — tappable for one-tap approve/reject or inline reply.
-     - **Active Sessions & AgentTeams**: Grouped by Xconnect-one host and workspace with live status badges (`running`, `needs_input`, `idle`, `error`).
-     - **Quick Launch**: Launch pinned AgentTeams scenario templates or spawn a new CLI agent worktree session.
-   - APNs / FCM push payloads carry only opaque `{ hostId, sessionId, eventId }` identifiers (never secrets or prompt contents); tapping wakes the Xconnect-one tunnel and deep-links directly into the target session.
-3. **Single-Session `Chat ↔ Terminal` Toggle** (inspired by Orca `session`, `terminal`, `terminal-keys`):
-   - Top segmented control toggles seamlessly between **Structured Chat View** (Flutter native Markdown, tool-call cards, AgentTeams progress) and **Raw PTY Terminal View** (`ShellWebViewPage` hosting local bundled `xterm.js` fed via `NativeBridgeDispatcher`) for the **same underlying session** without losing context.
-   - Terminal mode displays a sticky **Mobile Soft-Key Accessory Bar** (`Esc`, `Tab`, `Ctrl+C`, `Ctrl+D`, `↑`, `↓`, `←`, `→`, `Enter`, customizable presets).
-4. **Right-Drawer Git Diff & Line-Level Annotation** (inspired by Orca `right-drawer`, `source-control`):
-   - Swiping from the right edge inside a session opens a drawer listing modified files, unified diffs, and connector/worktree health.
-   - Tapping any diff hunk or changed line opens an inline annotation composer that submits structured `{ filePath, lineStart, lineEnd, comment }` back to the active session via `worktree.annotate`.
-5. **Sticky Mobile Composer** (inspired by Orca `composer-input`, `dictation`):
-   - Supports voice dictation, quick `/` commands, and strictly user-initiated file/image attachments (`docs/security/secure-development-rules.md` Section 4).
+- `lib/mobile/mobile_host_catalog.dart`:
+  - `MobilePermissionTier` (`readonly` / `approve` / `full`)
+  - `validateMobileHostEndpoint(Uri?)` (strict `https://`, non-empty host, zero `userInfo`)
+  - `parseXConnectPairingUri(String)` (supports `xworkmate://pair?...` and JSON pairing payloads)
+  - `MobileHostCatalogController` backed by `ShellSecureStore` (`FlutterSecureStorage`), separating non-secret host metadata from per-host bearer tokens (`xworkmate.mobile.host_token.<hostId>`), with zero cross-host token fallback and scrubbed diagnostic logs.
+- `lib/mobile/mobile_session_models.dart`: Pure immutable models for `Needs You` items, active sessions/AgentTeams, `Chat ↔ Terminal` mode, diff previews, and XWorkmate mobile theme presets (`Auto` → `iOS 玻璃主题` / `Android 系统主题`).
+- `lib/mobile/mobile_host_sheets.dart`: Host Catalog switcher bottom sheet, Xconnect-one QR/manual pairing dialog, and scrubbed connection diagnostics sheet.
+- `lib/mobile/mobile_session_canvas.dart`: Single-session `[对话 | PTY 终端]` switcher, mobile soft-key bar (`Esc`, `Tab`, `Ctrl+C`, `↑`, `↓`, `Enter`), and right-drawer Git Diff viewer with line-level annotation submission.
+- `lib/mobile/mobile_workspace_shell.dart`: Integrates `DshRuntimeSupervisor` (`connectMobileEndpoint` / `disconnectMobile`) + `MobileHostCatalogController` + Orca-style Home + on-demand `ShellWebViewPage` for full DSH Web UI access.
 
-### 4.2 Layer 2: Xconnect-one Transport & Security Boundary
+### 3.2 Server-Side Universal CLI PTY Engine (`@ai-workspace-lab/dsh-pty-process-host`)
 
-This layer strictly enforces `AGENTS.md` and `docs/security/secure-development-rules.md`:
+Pure Node (Node 18+ floor, zero Electron dependency, zero upstream `@deepseek-ai/dsh*` changes):
+1. **`process-spec`**: Unified launch contract for any terminal CLI agent inside an isolated Git worktree.
+2. **`bounded-output-sink` + monotonic `seq`**: Bounded byte ring buffer preventing OOM + lossless `after_seq` catch-up across mobile network handoffs.
+3. **`process-tree-termination`**: Detached POSIX process groups (`-pgid` `SIGTERM` → bounded grace → `SIGKILL`) preventing orphan CLI agents.
+4. **Unified `/acp/rpc` surface**: `pty.spawn`, `pty.input`, `pty.resize`, `pty.kill`, `pty.stream` (`afterSeq`), `worktree.diff`, `worktree.annotate`.
 
-- **Explicit Transport Security**:
-  - Mobile remote connections over Xconnect-one MUST use `https://` / `wss://` (e.g. Caddy/TLS termination on the overlay node hostname with Vault/ACME or private overlay CA trusted via `enterprise_http_overrides.dart`).
-  - Remote mode MUST NOT silently downgrade to plaintext `http://` or `ws://`, and URLs MUST NOT embed `userInfo` credentials (preserving the existing guard in `dsh_runtime_supervisor.dart`).
-- **Auth & Secret Isolation**:
-  - Signed-out state (`svc.plus` / manual Bridge) is strictly **disconnected**: no background requests, no stale cached bridge tokens, no fallback to local ACP or default managed endpoints.
-  - Missing `BRIDGE_AUTH_TOKEN` means disconnected; never fall back to gateway profile tokens.
-  - All persisted tokens, pairing keys, and Xconnect-one credentials are stored strictly in `FlutterSecureStorage` (never `SharedPreferences`, never logged, never exposed in error banners or screenshots).
-- **Minimal Native Entitlements**:
-  - iOS: `NetworkExtension` (Packet Tunnel for Xconnect-one), Camera (QR pairing only), Push Notifications.
-  - Android: `VpnService` (Xconnect-one), Camera (QR pairing only), `POST_NOTIFICATIONS`.
-  - Every entitlement added to `ios/Runner/*.entitlements` or `android/app/src/main/AndroidManifest.xml` must be justified in its implementing PR and covered by regression verification.
+### 3.3 Security & Trust Boundaries
 
-### 4.3 Layer 3: Server-Side Universal CLI PTY Engine (`@ai-workspace-lab/dsh-pty-process-host`)
-
-To deliver Orca's *"if it runs in a terminal, it runs here"* capability across desktop and mobile without adopting Orca's desktop/mobile shells, we introduce a standalone pure-Node package (`dsh-distro/packages/dsh-pty-process-host`, Node 18+ floor, zero Electron imports) consumed by `xworkmate-bridge` and `dsh-host`:
-
-| Core Primitive (Adapted from `@orca/process-host`) | Responsibility in XWorkmate |
-| :--- | :--- |
-| **`process-spec`** | Strongly-typed launch specification for arbitrary CLI agents (`claude`, `codex`, `agy`, `grok`, `gemini`, `opencode`, `qwen`, custom shell commands), explicit `cwd` (worktree root), sanitized `env` allowlist, and PTY dimensions (`cols`, `rows`). |
-| **`bounded-output-sink` + Monotonic `seq`** | Fixed-capacity byte ring buffer (e.g., 4 MiB per live session) paired with monotonically increasing event sequence numbers (`seq`). Prevents OOM from runaway build logs and guarantees lossless incremental replay (`after_seq`) across mobile 5G/Wi-Fi/Xconnect-one handoffs. |
-| **`process-tree-termination`** | Spawns CLI agents in isolated POSIX process groups (`detached: true`, killing `-pgid`) or Windows job trees. Shutdown uses explicit `SIGTERM` → bounded grace timer → `SIGKILL` escalation so cancelled/timed-out tasks never leave orphan CLI processes. |
-| **`spawn-observer` & Secret Scrubber** | Emits structured lifecycle telemetry (`spawned`, `needs_input`, `exited`, `killed`) while scrubbing credential patterns before persistence or streaming. |
-
-#### Unified `/acp/rpc` Protocol Extension (Planned — Pending Implementation)
-
-All mobile and desktop clients communicate through the single managed `/acp/rpc` endpoint (no `/acp-server/*`, `/gateway/*`, or Orca `:6768` bypasses):
-
-- `pty.spawn({ sessionId, worktreePath, agentCommand, cols, rows, envProfile })` → `{ ptyId, seq, pid }`
-- `pty.input({ ptyId, data })` → `{ accepted: true }`
-- `pty.resize({ ptyId, cols, rows })` → `{ cols, rows }`
-- `pty.kill({ ptyId, signal })` → `{ terminated: true, exitCode }`
-- `pty.stream({ ptyId, afterSeq, limit })` (WS/SSE subscription + HTTP catch-up) → ordered `{ seq, ts, stream: 'pty' | 'event', chunk, truncatedFromSeq? }`
-- `worktree.diff({ sessionId, worktreePath })` → `{ baseRef, files: [{ path, status, unifiedDiff }] }`
-- `worktree.annotate({ sessionId, filePath, lineStart, lineEnd, comment })` → appends structured review feedback into the active session turn.
-
-#### Artifact Path Invariant
-
-PTY CLI executions often produce build logs, test reports, or media outside the worktree (e.g., `/tmp/` or `~/.openclaw/media/`). Per [chain-map-artifact-lifecycle.md](./chain-map-artifact-lifecycle.md), any persisted task deliverable exported from `dsh-pty-process-host` MUST be collected into the task-scoped directory `tasks/<safeSessionKey>/<safeRunId>/` (including `code.diff` and `tests.log`) so mobile/desktop artifact sync remains consistent.
+- Signed-out or missing-token state is strictly **disconnected** (`shell_disconnected_view`); never reuse stale credentials or fall back across hosts.
+- Remote Xconnect-one endpoints require explicit `https://` / `wss://` without embedded credentials; zero silent TLS downgrade.
+- All tokens and pairing keys reside solely in `FlutterSecureStorage` (never `SharedPreferences`, never logged or rendered in screenshots).
+- File/image uploads are strictly user-initiated; never implicitly read workspace files.
+- Minimal entitlements: iOS `NetworkExtension` + Camera (QR) + Push; Android `VpnService` + Camera (QR) + `POST_NOTIFICATIONS`.
 
 ---
 
-## 5. Non-Goals & Backward Compatibility Policy
+## 4. Phased Delivery Roadmap
 
-Per `AGENTS.md` (**Backward Compatibility Policy** & **Fallback and Dead Code Elimination Policy**):
-
-- **No Orca `:6768` RPC Compatibility Shim**: XWorkmate will not emulate or proxy Orca's WebSocket protocol.
-- **No React Native Runtime**: No Expo / React Native bridge will be added to `xworkmate-app`.
-- **No Upstream DSH Kernel Forks**: `@deepseek-ai/dsh*` remains unmodified; all UI/runtime extensions stay in `dsh-distro/packages/` and `lib/shell/`.
-- **No Silent Protocol / Transport Fallbacks**: No fallback from `/acp/rpc` to provider-specific routes, and no silent fallback from HTTPS/WSS to plaintext HTTP/WS on remote Xconnect-one hosts.
-
----
-
-## 6. Chain Map Impact Assessment
-
-Evaluating all five cross-repo architecture maps under `docs/architecture/`:
-
-| Chain Map | Impact Level | Action in This ADR PR | Action Required in Future Implementation PRs |
-| :--- | :--- | :--- | :--- |
-| [chain-map-task-execution.md](./chain-map-task-execution.md) | **High** (New PTY execution & `worktree.annotate` RPC lane behind `/acp/rpc`) | Add clearly labeled **Planned Extension (ADR)** cross-reference section without altering existing live call flows. | Update live call-flow diagrams and file links in the Phase 2 PR when `pty.*` and `worktree.*` handlers land in `xworkmate-bridge` and `dsh-pty-process-host`. |
-| [chain-map-session-recovery.md](./chain-map-session-recovery.md) | **High** (Mobile network handoff & `after_seq` ring-buffer replay + snapshot gap resync) | Add clearly labeled **Planned Scenario (`S-Mobile-PTY`, ADR)** aligning with `S0` shared-session cursor semantics. | Update state machine and verified file paths in Phase 1/2 PRs once mobile reconnect & ring-buffer catch-up tests pass. |
-| [chain-map-bridge-distributed.md](./chain-map-bridge-distributed.md) | **Medium** (Xconnect-one overlay extends private transport from server-to-server WG to Mobile ↔ Personal Desktop/Remote Node) | Add clearly labeled **Planned Topology Extension (ADR)** preserving TLS, hop limits, and session stickiness for PTY sessions. | Document concrete Xconnect-one node registration & forwarding config fields in Phase 1/2 PRs. |
-| [chain-map-artifact-lifecycle.md](./chain-map-artifact-lifecycle.md) | **Low** (Existing `tasks/<session>/<run>/` contract remains authoritative; no new artifact state) | Add short invariant note requiring `dsh-pty-process-host` exports (`code.diff`, `tests.log`, CLI outputs) to land inside `tasks/<session>/<run>/`. | Verify artifact export collector tests when Phase 2/3 PTY runs export diffs/logs. |
-| [cross-repo-call-analysis-2026-06-05.md](./cross-repo-call-analysis-2026-06-05.md) | **Snapshot Document** (Historical 2026-06-05 point-in-time analysis) | No retroactive rewrite; superseded incrementally by this ADR and live chain maps. | Optional new dated cross-repo analysis after Phase 3 acceptance. |
-
----
-
-## 7. Phased Delivery Plan & Verification Gates
-
-### Phase 1 — Mobile Multi-Host Xconnect-one Shell & Orca-Style Home (Flutter)
-- **Deliverables**:
-  - Upgrade `DshRuntimeSupervisor` mobile mode to support `MobileHostCatalog` (multiple Xconnect-one overlay hosts, QR/invite pairing, connection diagnostics log, strict `https://` validation, `FlutterSecureStorage` token store).
-  - Implement Flutter mobile shell navigation: Host Switcher, **Needs You** inbox, Active Sessions/AgentTeams list, and sticky Composer respecting XWorkmate's 8 Theme Style Templates (`Auto` → `iOS 玻璃主题` / `Android 系统主题`).
-- **Verification**: `flutter analyze`, focused `Key`-based widget & golden tests under `test/`, security baseline `rg` checks from `docs/security/secure-development-rules.md`.
-
-### Phase 2 — Server-Side Universal CLI PTY Engine (`dsh-pty-process-host` + `/acp/rpc`)
-- **Deliverables**:
-  - Create `dsh-distro/packages/dsh-pty-process-host` (`process-spec`, `bounded-output-sink`, `process-tree-termination`, `spawn-observer`) and wire `pty.*` methods into `xworkmate-bridge` `/acp/rpc` + streaming WS/SSE.
-  - Implement mobile **Chat ↔ Terminal** single-session toggle (`ShellWebViewPage` + bundled `xterm.js` + mobile soft-key bar) and lossless `after_seq` reconnect replay.
-- **Verification**: Vitest suite for `dsh-pty-process-host` (output bounds, cancellation, POSIX process-group kill, `after_seq` gap resync), `pnpm run verify:distro`, Flutter integration/widget tests.
-
-### Phase 3 — Mobile Right-Drawer Diff Annotations & Push Wake-Up Loop
-- **Deliverables**:
-  - Implement `worktree.diff` / `worktree.annotate` and Flutter right-drawer Diff Viewer with line-level annotation submission.
-  - Integrate APNs/FCM opaque push notifications for `Needs You` events (SRE approval gate, agent prompt) that wake Xconnect-one and deep-link to the exact session.
-- **Verification**: End-to-end live acceptance across iOS/Android ↔ Xconnect-one ↔ macOS/Linux host (switching Wi-Fi/5G mid-stream without losing terminal output or approval state), plus full chain-map reconciliation.
+1. **Phase 1 (Current — Implemented in Flutter Shell)**:
+   - Multi-host Xconnect-one `MobileHostCatalogController` + per-host `ShellSecureStore` token isolation + strict `https://` validation + scrubbed diagnostics.
+   - Orca-style Flutter Mobile UI Skeleton: Host Switcher, `Needs You` inbox, Active Sessions/AgentTeams, `Chat ↔ Terminal` canvas with soft-key bar, Right-Drawer Git Diff annotations, and on-demand full DSH WebView toggle.
+2. **Phase 2 (Next — Server-Side PTY & DSH Mobile API Wiring)**:
+   - Implement `@ai-workspace-lab/dsh-pty-process-host` and `/acp/rpc` `pty.*` / `worktree.*` handlers.
+   - Wire Flutter mobile views to live `/acp/rpc` + `/api/mobile/v1` (direct over Xconnect-one; third-party relay disabled) and bundled `xterm.js` streaming in `ShellWebViewPage`.
+3. **Phase 3 (Push Wake-Up & Live E2E Acceptance)**:
+   - Opaque APNs/FCM push notifications for `Needs You` gates that wake Xconnect-one and deep-link to the exact session.
+   - Cross-device 5G/Wi-Fi handoff acceptance with `after_seq` ring-buffer replay and full security regression.
