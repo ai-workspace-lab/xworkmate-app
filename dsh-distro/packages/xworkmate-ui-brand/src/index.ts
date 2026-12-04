@@ -54,11 +54,12 @@ export type {
 } from './theme-templates.js'
 export {
   ThemeStyleCatalogSection,
-  ThemeStyleQuickRow,
+  UnifiedAppearancePanel,
 } from './theme-studio-view.js'
 export type {
+  AppearanceColorPreference,
   ThemeStyleCatalogSectionProps,
-  ThemeStyleQuickRowProps,
+  UnifiedAppearancePanelProps,
 } from './theme-studio-view.js'
 
 /** Host plugin body — browser presentation ships via exports["./client"]. */

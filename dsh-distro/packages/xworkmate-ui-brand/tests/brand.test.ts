@@ -44,14 +44,14 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     }
   })
 
-  it('mounts brand and theme studio slots even when ctx.theme rejects overrides', () => {
-    const registered: string[] = []
+  it('shadows settings.general.item appearance at priority -1 alongside brand slots even when ctx.theme rejects overrides', () => {
+    const registered: Record<string, unknown>[] = []
     const provided = new Map<string, unknown>()
     apply({
       slots: {
         inject: (_name, factory) => factory(),
-        register: ({ name }) => {
-          registered.push(String(name))
+        register: (options) => {
+          registered.push(options)
           return () => {}
         },
       },
@@ -64,14 +64,18 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     })
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES)).not.toHaveLength(0)
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES).every((key) => key.startsWith('--dsw-'))).toBe(true)
-    expect(registered).toEqual([
+    expect(registered.map((opts) => String(opts.name))).toEqual([
       'sidebar.brand.mark',
       'sidebar.brand.name',
       'conversation.hero.brand.mark',
-      'settings.section.icon',
-      'settings.section',
       'settings.general.item',
     ])
+    expect(registered.find((opts) => opts.name === 'settings.general.item')).toMatchObject({
+      name: 'settings.general.item',
+      id: 'appearance',
+      order: 10,
+      priority: -1,
+    })
     expect(provided.get('xworkmateThemes')).toBeDefined()
   })
 

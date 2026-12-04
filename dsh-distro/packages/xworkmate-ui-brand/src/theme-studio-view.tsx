@@ -1,6 +1,8 @@
 /**
- * Visual-first 3-family Theme Style Catalog & General Settings Quick Row
- * rendered inside DSH Settings via `settings.section` and `settings.general.item`.
+ * Unified Appearance & 3-Family Theme Style Templates UI mounted inside
+ * DSH Settings -> General (`settings.general.item`, `id: 'appearance', priority: -1`).
+ * Combines Light/Dark/System color mode selection with visual artwork cards
+ * and floating hover detail previews.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
 import {
@@ -21,6 +23,8 @@ import {
   type ThemeStyleTemplate,
 } from './theme-templates.js'
 
+export type AppearanceColorPreference = 'light' | 'dark' | 'system'
+
 const THEME_IMPORT_EXAMPLE = `{
   "id": "nordic-slate",
   "family": "minimal",
@@ -38,6 +42,42 @@ const PLATFORM_LABELS: Readonly<Record<HostPlatformKind, { readonly zh: string; 
   linux: { zh: 'Google Web', en: 'Google Web' },
 }
 
+const COLOR_MODES: ReadonlyArray<{
+  readonly id: AppearanceColorPreference
+  readonly labelZh: string
+  readonly labelEn: string
+  readonly hintZh: string
+  readonly hintEn: string
+}> = Object.freeze([
+  { id: 'light', labelZh: '浅色', labelEn: 'Light', hintZh: '明亮柔和日光', hintEn: 'Crisp Daylight' },
+  { id: 'dark', labelZh: '深色', labelEn: 'Dark', hintZh: '低眩光夜间护眼', hintEn: 'Low-Glare Night' },
+  { id: 'system', labelZh: '跟随系统', labelEn: 'System', hintZh: '随系统日夜切换', hintEn: 'Match OS Mode' },
+])
+
+function ColorModeIcon({ mode }: { readonly mode: AppearanceColorPreference }): ReactElement {
+  if (mode === 'light') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+        <circle cx="8" cy="8" r="3" />
+        <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35L3.6 12.4" />
+      </svg>
+    )
+  }
+  if (mode === 'dark') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M13.25 9.85A5.5 5.5 0 0 1 6.15 2.75a5.75 5.75 0 1 0 7.1 7.1Z" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="2.75" width="12" height="8.5" rx="1.75" />
+      <path d="M8 2.75v8.5M5.5 13.5h5" />
+    </svg>
+  )
+}
+
 export interface ThemeStyleCatalogSectionProps {
   readonly locale?: 'zh' | 'en'
   readonly registry?: ThemeStyleRegistry
@@ -47,6 +87,12 @@ export interface ThemeStyleCatalogSectionProps {
   readonly hostPlatform?: HostPlatformKind
   readonly onSelectStyle?: (styleId: string) => void
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+  readonly embedded?: boolean
+}
+
+export interface UnifiedAppearancePanelProps extends Omit<ThemeStyleCatalogSectionProps, 'embedded'> {
+  readonly colorPreference?: AppearanceColorPreference
+  readonly onChangeColorPreference?: (mode: AppearanceColorPreference) => void
 }
 
 export function ThemeStyleCatalogSection({
@@ -58,6 +104,7 @@ export function ThemeStyleCatalogSection({
   hostPlatform = detectHostPlatform(),
   onSelectStyle,
   storage,
+  embedded = false,
 }: ThemeStyleCatalogSectionProps): ReactElement {
   const isZh = locale === 'zh'
   const [family, setFamily] = useState<ThemeStyleFilterFamily>('all')
@@ -133,40 +180,34 @@ export function ThemeStyleCatalogSection({
   const currentTitle = isZh ? resolvedActive.selected.titleZh : resolvedActive.selected.titleEn
 
   return (
-    <section className="xw-theme-studio" data-xw-theme-catalog="true">
-      <div className="xw-theme-studio-header">
-        <div>
-          <div className="xw-theme-studio-title-row">
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
-              {isZh ? '主题风格模板 · Theme Styles' : 'Theme Style Templates'}
-            </h3>
-            <span className="xw-theme-studio-pill">
-              {isZh
-                ? `${allTemplates.length} 套模板 · 当前：${currentTitle}`
-                : `${allTemplates.length} themes · Active: ${currentTitle}`}
-            </span>
-          </div>
-          <p className="xw-theme-studio-subtitle">
-            {isZh
-              ? '覆盖简约/工作、CodeX 风格与全平台系统视觉（Google / Windows / macOS / iOS 玻璃 / Android / Auto 自适应），悬浮卡片预览细节，点击即刻应用。'
-              : 'Curated Minimal/Work, CodeX, and platform-native styles (Google, Windows, macOS, iOS Glass, Android, Auto). Hover to inspect, click to apply.'}
-          </p>
+    <div
+      className={embedded ? 'xw-theme-gallery' : 'xw-theme-studio'}
+      data-xw-theme-catalog="true"
+    >
+      <div className="xw-theme-gallery-head">
+        <div className="xw-theme-gallery-title-group">
+          <span className="xw-theme-section-label">
+            {isZh ? '主题风格模板' : 'Theme Style Templates'}
+          </span>
+          <span className="xw-theme-studio-pill">
+            {isZh ? `${allTemplates.length} 套 · ${currentTitle}` : `${allTemplates.length} presets · ${currentTitle}`}
+          </span>
         </div>
         <button
           type="button"
-          className="xw-theme-action-btn"
+          className="xw-theme-ghost-btn"
           data-xw-theme-import-toggle="true"
           onClick={() => {
             setImportOpen((open) => !open)
             setImportError(null)
           }}
         >
-          {isZh ? '+ 导入 JSON 主题' : '+ Import JSON Theme'}
+          {isZh ? '+ 导入 JSON' : '+ Import JSON'}
         </button>
       </div>
 
       <div className="xw-theme-toolbar">
-        <div className="xw-theme-filters" role="tablist" aria-label={isZh ? '主题风格分类' : 'Theme Families'}>
+        <div className="xw-segmented-tabs" role="tablist" aria-label={isZh ? '主题风格分类' : 'Theme Families'}>
           {THEME_STYLE_FAMILIES.map((item) => {
             const active = family === item.id
             return (
@@ -175,7 +216,7 @@ export function ThemeStyleCatalogSection({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className={`xw-theme-filter-pill${active ? ' is-active' : ''}`}
+                className={`xw-segmented-tab${active ? ' is-active' : ''}`}
                 data-xw-theme-family-filter={item.id}
                 onClick={() => setFamily(item.id)}
               >
@@ -189,7 +230,7 @@ export function ThemeStyleCatalogSection({
           className="xw-theme-search"
           data-xw-theme-search="true"
           value={query}
-          placeholder={isZh ? '搜索主题名称或系统平台…' : 'Search theme or platform…'}
+          placeholder={isZh ? '筛选风格或平台…' : 'Filter styles…'}
           aria-label={isZh ? '搜索主题模板' : 'Search theme templates'}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -199,7 +240,7 @@ export function ThemeStyleCatalogSection({
         <div className="xw-theme-import-drawer" data-xw-theme-import-panel="true">
           <div className="xw-theme-import-help">
             {isZh
-              ? '粘贴 JSON 主题定义（必需：id、titleZh/titleEn；可选 accentColor、lightTokens、darkTokens、coverImageUrl）。'
+              ? '粘贴 JSON 主题对象或数组（必需：id、titleZh/titleEn；可选 accentColor、lightTokens、darkTokens、coverImageUrl）。'
               : 'Paste JSON theme object/array (required: id, titleZh/titleEn; optional accentColor, tokens, coverImageUrl).'}
           </div>
           <textarea
@@ -220,7 +261,7 @@ export function ThemeStyleCatalogSection({
             </button>
             <button
               type="button"
-              className="xw-theme-action-btn"
+              className="xw-theme-ghost-btn"
               onClick={() => {
                 setImportDraft(THEME_IMPORT_EXAMPLE)
                 setImportError(null)
@@ -228,7 +269,7 @@ export function ThemeStyleCatalogSection({
             >
               {isZh ? '填入示例' : 'Load Example'}
             </button>
-            <button type="button" className="xw-theme-action-btn" onClick={() => setImportOpen(false)}>
+            <button type="button" className="xw-theme-ghost-btn" onClick={() => setImportOpen(false)}>
               {isZh ? '取消' : 'Cancel'}
             </button>
           </div>
@@ -275,29 +316,33 @@ export function ThemeStyleCatalogSection({
               <div className="xw-theme-card-face">
                 <div className="xw-theme-card-meta">
                   <span className="xw-theme-badge">{badge}</span>
-                  {autoHint && <span className="xw-theme-auto-chip">{autoHint}</span>}
-                  {isSelected && (
-                    <span className="xw-theme-active-chip">
-                      {isZh ? '✓ 当前使用' : '✓ Active'}
-                    </span>
-                  )}
-                  {template.source === 'custom' && (
-                    <button
-                      type="button"
-                      className="xw-theme-remove-btn"
-                      aria-label={isZh ? `删除自定义主题 ${title}` : `Remove custom theme ${title}`}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        handleRemoveCustom(template.id)
-                      }}
-                    >
-                      ×
-                    </button>
-                  )}
+                  <span className="xw-theme-meta-right">
+                    {template.source === 'custom' && (
+                      <button
+                        type="button"
+                        className="xw-theme-remove-btn"
+                        aria-label={isZh ? `删除自定义主题 ${title}` : `Remove custom theme ${title}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          handleRemoveCustom(template.id)
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
+                    {isSelected && (
+                      <span className="xw-theme-active-chip" aria-label={isZh ? '当前使用' : 'Active'}>
+                        ✓
+                      </span>
+                    )}
+                  </span>
                 </div>
 
                 <div className="xw-theme-resting-footer">
-                  <h4 className="xw-theme-card-title">{title}</h4>
+                  <div className="xw-theme-resting-text">
+                    <h4 className="xw-theme-card-title">{title}</h4>
+                    {autoHint && <div className="xw-theme-auto-caption">{autoHint}</div>}
+                  </div>
                   <div className="xw-theme-swatches" aria-hidden="true">
                     <span style={{ background: template.lightTokens['--xw-sidebar-bg'] }} />
                     <span style={{ background: template.lightTokens['--xw-surface-primary'] }} />
@@ -311,7 +356,7 @@ export function ThemeStyleCatalogSection({
                 <p className="xw-theme-hover-summary">{summary}</p>
                 {highlights.length > 0 && (
                   <div className="xw-theme-highlights">
-                    {highlights.map((item) => (
+                    {highlights.slice(0, 2).map((item) => (
                       <span key={item} className="xw-theme-highlight-chip">
                         {item}
                       </span>
@@ -328,7 +373,7 @@ export function ThemeStyleCatalogSection({
                       handleSelectStyle(template.id)
                     }}
                   >
-                    {isSelected ? (isZh ? '✓ 已应用' : '✓ Applied') : (isZh ? '立即应用' : 'Apply Theme')}
+                    {isSelected ? (isZh ? '✓ 当前已用' : '✓ Active') : (isZh ? '立即应用' : 'Apply')}
                   </button>
                 </div>
               </div>
@@ -336,73 +381,92 @@ export function ThemeStyleCatalogSection({
           )
         })}
       </div>
-    </section>
+    </div>
   )
 }
 
-export interface ThemeStyleQuickRowProps {
-  readonly locale?: 'zh' | 'en'
-  readonly registry?: ThemeStyleRegistry
-  readonly templates?: readonly ThemeStyleTemplate[]
-  readonly activeStyleId?: string
-  readonly onSelectStyle?: (styleId: string) => void
-  readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null
-}
-
-export function ThemeStyleQuickRow({
+export function UnifiedAppearancePanel({
   locale = 'zh',
+  colorPreference = 'system',
+  onChangeColorPreference,
   registry,
-  templates = CURATED_THEME_STYLE_TEMPLATES,
-  activeStyleId: controlledActiveId,
+  curatedTemplates = CURATED_THEME_STYLE_TEMPLATES,
+  initialCustomTemplates,
+  initialActiveStyleId,
+  hostPlatform = detectHostPlatform(),
   onSelectStyle,
   storage,
-}: ThemeStyleQuickRowProps): ReactElement {
+}: UnifiedAppearancePanelProps): ReactElement {
   const isZh = locale === 'zh'
-  const [localActiveId, setLocalActiveId] = useState(controlledActiveId ?? 'minimal-work')
+  const [localColorMode, setLocalColorMode] = useState<AppearanceColorPreference>(colorPreference)
 
-  const registrySnapshot = useSyncExternalStore(
-    (listener) => (registry ? registry.subscribe(listener) : () => undefined),
-    () => (registry ? registry.getSnapshot() : null),
-    () => (registry ? registry.getSnapshot() : null),
-  )
+  useEffect(() => {
+    setLocalColorMode(colorPreference)
+  }, [colorPreference])
 
-  const list = registrySnapshot?.templates ?? templates
-  const activeId = registrySnapshot?.activeId ?? controlledActiveId ?? localActiveId
+  const activeColorMode = onChangeColorPreference ? colorPreference : localColorMode
 
-  const handleSelect = (styleId: string): void => {
-    registry?.setActiveStyleId(styleId)
-    setLocalActiveId(styleId)
-    writeActiveThemeStyleId(styleId, storage)
-    onSelectStyle?.(styleId)
+  const handleSelectColorMode = (mode: AppearanceColorPreference): void => {
+    setLocalColorMode(mode)
+    onChangeColorPreference?.(mode)
   }
 
   return (
-    <div className="xw-theme-quick-row" data-xw-theme-quick-row="true">
-      <div className="xw-theme-quick-head">
-        <strong>{isZh ? '界面主题风格模板' : 'Interface Theme Style'}</strong>
-        <span>
-          {isZh
-            ? '支持简约工作、CodeX 与各操作系统原生风格'
-            : 'Minimal Work, CodeX, OS-native & Auto Adaptive'}
-        </span>
+    <section className="xw-unified-appearance" data-xw-appearance-panel="true">
+      <div className="xw-app-header">
+        <div className="xw-app-title-block">
+          <div className="xw-app-title">{isZh ? '外观与主题风格' : 'Appearance & Theme Style'}</div>
+          <div className="xw-app-subtitle">
+            {isZh
+              ? '统一配置浅深色彩模式与 XWorkmate 三大视觉体系，所选风格会实时生效并支持插件扩展。'
+              : 'Configure color scheme and XWorkmate’s three extensible visual style families in one place.'}
+          </div>
+        </div>
       </div>
-      <div className="xw-theme-quick-pills">
-        {list.map((tpl) => {
-          const active = activeId === tpl.id
-          return (
-            <button
-              key={tpl.id}
-              type="button"
-              className={`xw-theme-filter-pill${active ? ' is-active' : ''}`}
-              data-xw-theme-quick={tpl.id}
-              aria-pressed={active}
-              onClick={() => handleSelect(tpl.id)}
-            >
-              {isZh ? tpl.badgeZh : tpl.badgeEn}
-            </button>
-          )
-        })}
+
+      <div className="xw-color-mode-section">
+        <div className="xw-theme-section-label">{isZh ? '色彩模式' : 'Color Mode'}</div>
+        <div className="xw-color-mode-grid" data-xw-color-mode-group="true" role="group" aria-label={isZh ? '色彩模式' : 'Color Mode'}>
+          {COLOR_MODES.map((mode) => {
+            const active = activeColorMode === mode.id
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                className={`xw-color-mode-btn${active ? ' is-active' : ''}`}
+                data-xw-color-mode={mode.id}
+                aria-pressed={active}
+                onClick={() => handleSelectColorMode(mode.id)}
+              >
+                <span className={`xw-color-preview is-${mode.id}`} aria-hidden="true">
+                  <span className="xw-color-preview-bar" />
+                </span>
+                <span className="xw-color-mode-meta">
+                  <span className="xw-color-mode-label-row">
+                    <ColorModeIcon mode={mode.id} />
+                    <strong>{isZh ? mode.labelZh : mode.labelEn}</strong>
+                  </span>
+                  <span className="xw-color-mode-hint">{isZh ? mode.hintZh : mode.hintEn}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
-    </div>
+
+      <div className="xw-app-divider" aria-hidden="true" />
+
+      <ThemeStyleCatalogSection
+        embedded
+        locale={locale}
+        registry={registry}
+        curatedTemplates={curatedTemplates}
+        initialCustomTemplates={initialCustomTemplates}
+        initialActiveStyleId={initialActiveStyleId}
+        hostPlatform={hostPlatform}
+        onSelectStyle={onSelectStyle}
+        storage={storage}
+      />
+    </section>
   )
 }

@@ -7,7 +7,7 @@ import {
   THEME_STYLE_FAMILIES,
   THEME_STYLE_STORAGE_KEY,
   ThemeStyleCatalogSection,
-  ThemeStyleQuickRow,
+  UnifiedAppearancePanel,
   XWORKMATE_LIGHT_TOKENS,
   buildThemeStyleCssText,
   buildThemeStyleOverrides,
@@ -162,33 +162,38 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     expect(registry.getSnapshot().templates).toHaveLength(8)
   })
 
-  it('renders visual ThemeStyleCatalogSection and ThemeStyleQuickRow cleanly in SSR', () => {
-    const html = renderToStaticMarkup(
-      createElement(ThemeStyleCatalogSection, {
+  it('renders unified UnifiedAppearancePanel and visual ThemeStyleCatalogSection cleanly in SSR', () => {
+    const unifiedHtml = renderToStaticMarkup(
+      createElement(UnifiedAppearancePanel, {
         locale: 'zh',
+        colorPreference: 'dark',
         initialActiveStyleId: 'platform-auto',
         hostPlatform: 'ios',
       }),
     )
-    expect(html).toContain('data-xw-theme-catalog="true"')
-    expect(html.match(/data-xw-theme-card=/g)).toHaveLength(8)
-    expect(html.match(/data-xw-theme-hover=/g)).toHaveLength(8)
-    expect(html).toContain('data-xw-theme-card="platform-auto" data-xw-theme-family="platform" data-xw-theme-active="true"')
-    expect(html).toContain('自动匹配 iOS → iOS 玻璃主题')
-    expect(html).toContain('CodeX 极客终端')
-    expect(html).toContain('Google 主题风格')
-    expect(html).toContain('Windows 主题风格')
-    expect(html).toContain('macOS 主题风格')
-    expect(html).toContain('iOS 玻璃主题')
-    expect(html).toContain('Android 系统主题')
+    expect(unifiedHtml).toContain('data-xw-appearance-panel="true"')
+    expect(unifiedHtml).toContain('data-xw-color-mode-group="true"')
+    expect(unifiedHtml).toContain('data-xw-color-mode="light"')
+    expect(unifiedHtml).toContain('data-xw-color-mode="dark" aria-pressed="true"')
+    expect(unifiedHtml).toContain('data-xw-color-mode="system"')
+    expect(unifiedHtml).toContain('data-xw-theme-catalog="true"')
+    expect(unifiedHtml.match(/data-xw-theme-card=/g)).toHaveLength(8)
+    expect(unifiedHtml.match(/data-xw-theme-hover=/g)).toHaveLength(8)
+    expect(unifiedHtml).toContain('data-xw-theme-card="platform-auto" data-xw-theme-family="platform" data-xw-theme-active="true"')
+    expect(unifiedHtml).toContain('自动匹配 iOS → iOS 玻璃主题')
+    expect(unifiedHtml).toContain('CodeX 极客终端')
+    expect(unifiedHtml).toContain('Google 主题风格')
+    expect(unifiedHtml).toContain('Windows 主题风格')
+    expect(unifiedHtml).toContain('macOS 主题风格')
+    expect(unifiedHtml).toContain('iOS 玻璃主题')
+    expect(unifiedHtml).toContain('Android 系统主题')
 
-    const quickHtml = renderToStaticMarkup(
-      createElement(ThemeStyleQuickRow, {
-        locale: 'zh',
-        activeStyleId: 'codex-style',
+    const standaloneHtml = renderToStaticMarkup(
+      createElement(ThemeStyleCatalogSection, {
+        locale: 'en',
+        initialActiveStyleId: 'codex-style',
       }),
     )
-    expect(quickHtml).toContain('data-xw-theme-quick-row="true"')
-    expect(quickHtml.match(/data-xw-theme-quick=/g)).toHaveLength(8)
+    expect(standaloneHtml).toContain('data-xw-theme-card="codex-style" data-xw-theme-family="codex" data-xw-theme-active="true"')
   })
 })
