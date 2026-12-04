@@ -35,6 +35,7 @@ export {
   buildThemeStyleOverrides,
   buildThemeStyleCssText,
   parseCustomThemeStyleTemplates,
+  serializeThemeStyleTemplates,
   readActiveThemeStyleId,
   writeActiveThemeStyleId,
   readCustomThemeStyleTemplates,

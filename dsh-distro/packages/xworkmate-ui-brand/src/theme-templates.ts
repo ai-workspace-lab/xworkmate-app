@@ -955,6 +955,57 @@ export function parseCustomThemeStyleTemplates(rawJson: string): ParseCustomThem
   return { ok: true, templates }
 }
 
+interface SerializedThemeStyleTemplate {
+  readonly id: string
+  readonly family: ThemeStyleFamily
+  readonly badgeZh: string
+  readonly badgeEn: string
+  readonly titleZh: string
+  readonly titleEn: string
+  readonly summaryZh: string
+  readonly summaryEn: string
+  readonly highlightsZh: readonly string[]
+  readonly highlightsEn: readonly string[]
+  readonly accentColor: string
+  readonly lightTokens: Readonly<Record<string, string>>
+  readonly darkTokens: Readonly<Record<string, string>>
+  readonly styleCss: string
+  readonly coverImageUrl: string
+}
+
+function toSerializableThemeTemplate(template: ThemeStyleTemplate): SerializedThemeStyleTemplate {
+  return {
+    id: template.id,
+    family: template.family,
+    badgeZh: template.badgeZh,
+    badgeEn: template.badgeEn,
+    titleZh: template.titleZh,
+    titleEn: template.titleEn,
+    summaryZh: template.summaryZh,
+    summaryEn: template.summaryEn,
+    highlightsZh: [...template.highlightsZh],
+    highlightsEn: [...template.highlightsEn],
+    accentColor: template.lightTokens['--xw-accent-primary'] ?? '#0B57D0',
+    lightTokens: { ...template.lightTokens },
+    darkTokens: { ...template.darkTokens },
+    styleCss: template.styleCss,
+    coverImageUrl: template.coverImageUrl,
+  }
+}
+
+/**
+ * Serialize one or multiple theme templates into portable JSON compatible with
+ * `parseCustomThemeStyleTemplates` for export and sharing.
+ */
+export function serializeThemeStyleTemplates(
+  input: ThemeStyleTemplate | readonly ThemeStyleTemplate[],
+): string {
+  if (Array.isArray(input)) {
+    return JSON.stringify(input.map(toSerializableThemeTemplate), null, 2)
+  }
+  return JSON.stringify(toSerializableThemeTemplate(input as ThemeStyleTemplate), null, 2)
+}
+
 function getSafeStorage(storage?: Pick<Storage, 'getItem' | 'setItem'> | null): Pick<Storage, 'getItem' | 'setItem'> | null {
   if (storage !== undefined) return storage
   if (typeof window === 'undefined') return null

@@ -90,21 +90,10 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     const html = renderToStaticMarkup(createElement(settingsItem!.component as () => ReturnType<typeof createElement>))
     expect(html).toContain('data-xw-appearance-themes="true"')
     expect(html).toContain('data-xw-theme-catalog="true"')
-    expect(html).toContain('background-image:url(&quot;data:image/svg+xml')
-    expect(html).toContain('data-xw-theme-import-toggle="true"')
-    expect(html).toContain('data-xw-theme-search="true"')
-    for (const styleId of [
-      'minimal-work',
-      'codex-style',
-      'platform-auto',
-      'google-material',
-      'windows-fluent',
-      'macos-native',
-      'ios-glass',
-      'android-material',
-    ]) {
-      expect(html).toContain(`data-xw-theme-card="${styleId}"`)
-    }
+    expect(html).toContain('data-xw-theme-collapse-toggle="true"')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toContain('data-xw-theme-grid="true"')
+    expect(html).not.toContain('data-xw-theme-io-panel="true"')
 
     const registry = provided.get('xworkmateThemes') as { setActiveStyleId(id: string): void } | undefined
     expect(registry).toBeDefined()

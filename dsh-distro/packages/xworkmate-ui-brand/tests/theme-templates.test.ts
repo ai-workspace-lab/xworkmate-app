@@ -18,6 +18,7 @@ import {
   readCustomThemeStyleTemplates,
   resolveAutoThemeTemplateId,
   resolveEffectiveThemeTemplate,
+  serializeThemeStyleTemplates,
   writeActiveThemeStyleId,
   writeCustomThemeStyleTemplates,
 } from '../src/index.js'
@@ -161,8 +162,37 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     expect(registry.getSnapshot().templates).toHaveLength(8)
   })
 
-  it('renders embedded and standalone ThemeStyleCatalogSection cleanly in SSR', () => {
-    const embeddedHtml = renderToStaticMarkup(
+  it('serializes single or multiple theme templates losslessly for export/import round-trips', () => {
+    const codex = CURATED_THEME_STYLE_TEMPLATES.find((t) => t.id === 'codex-style')!
+    const singleJson = serializeThemeStyleTemplates(codex)
+    const parsedSingle = parseCustomThemeStyleTemplates(singleJson)
+    expect(parsedSingle.ok).toBe(true)
+    if (parsedSingle.ok) {
+      expect(parsedSingle.templates[0]).toMatchObject({
+        id: 'codex-style',
+        family: 'codex',
+        titleZh: codex.titleZh,
+        styleCss: codex.styleCss,
+        coverImageUrl: codex.coverImageUrl,
+      })
+      expect(parsedSingle.templates[0].lightTokens['--xw-accent-primary']).toBe(
+        codex.lightTokens['--xw-accent-primary'],
+      )
+      expect(parsedSingle.templates[0].darkTokens['--xw-accent-primary']).toBe(
+        codex.darkTokens['--xw-accent-primary'],
+      )
+    }
+
+    const allJson = serializeThemeStyleTemplates(CURATED_THEME_STYLE_TEMPLATES)
+    const parsedAll = parseCustomThemeStyleTemplates(allJson)
+    expect(parsedAll.ok).toBe(true)
+    if (parsedAll.ok) {
+      expect(parsedAll.templates).toHaveLength(8)
+    }
+  })
+
+  it('renders embedded collapsed by default and expands to 8 visual cards + IO trigger when opened', () => {
+    const collapsedHtml = renderToStaticMarkup(
       createElement(ThemeStyleCatalogSection, {
         embedded: true,
         locale: 'zh',
@@ -170,18 +200,36 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
         hostPlatform: 'ios',
       }),
     )
-    expect(embeddedHtml).toContain('data-xw-appearance-themes="true"')
-    expect(embeddedHtml).toContain('data-xw-theme-catalog="true"')
-    expect(embeddedHtml.match(/data-xw-theme-card=/g)).toHaveLength(8)
-    expect(embeddedHtml.match(/data-xw-theme-hover=/g)).toHaveLength(8)
-    expect(embeddedHtml).toContain('data-xw-theme-card="platform-auto" data-xw-theme-family="platform" data-xw-theme-active="true"')
-    expect(embeddedHtml).toContain('自动匹配 iOS → iOS 玻璃主题')
-    expect(embeddedHtml).toContain('CodeX 极客终端')
-    expect(embeddedHtml).toContain('Google 主题风格')
-    expect(embeddedHtml).toContain('Windows 主题风格')
-    expect(embeddedHtml).toContain('macOS 主题风格')
-    expect(embeddedHtml).toContain('iOS 玻璃主题')
-    expect(embeddedHtml).toContain('Android 系统主题')
+    expect(collapsedHtml).toContain('data-xw-appearance-themes="true"')
+    expect(collapsedHtml).toContain('data-xw-theme-collapse-toggle="true"')
+    expect(collapsedHtml).toContain('aria-expanded="false"')
+    expect(collapsedHtml).not.toContain('data-xw-theme-grid="true"')
+    expect(collapsedHtml).not.toContain('data-xw-theme-io-panel="true"')
+
+    const expandedHtml = renderToStaticMarkup(
+      createElement(ThemeStyleCatalogSection, {
+        embedded: true,
+        defaultExpanded: true,
+        locale: 'zh',
+        initialActiveStyleId: 'platform-auto',
+        hostPlatform: 'ios',
+      }),
+    )
+    expect(expandedHtml).toContain('data-xw-appearance-themes="true"')
+    expect(expandedHtml).toContain('data-xw-theme-catalog="true"')
+    expect(expandedHtml).toContain('aria-expanded="true"')
+    expect(expandedHtml).toContain('data-xw-theme-io-toggle="true"')
+    expect(expandedHtml).not.toContain('data-xw-theme-io-panel="true"')
+    expect(expandedHtml.match(/data-xw-theme-card=/g)).toHaveLength(8)
+    expect(expandedHtml.match(/data-xw-theme-hover=/g)).toHaveLength(8)
+    expect(expandedHtml).toContain('data-xw-theme-card="platform-auto" data-xw-theme-family="platform" data-xw-theme-active="true"')
+    expect(expandedHtml).toContain('自动匹配 iOS → iOS 玻璃主题')
+    expect(expandedHtml).toContain('CodeX 极客终端')
+    expect(expandedHtml).toContain('Google 主题风格')
+    expect(expandedHtml).toContain('Windows 主题风格')
+    expect(expandedHtml).toContain('macOS 主题风格')
+    expect(expandedHtml).toContain('iOS 玻璃主题')
+    expect(expandedHtml).toContain('Android 系统主题')
 
     const standaloneHtml = renderToStaticMarkup(
       createElement(ThemeStyleCatalogSection, {
