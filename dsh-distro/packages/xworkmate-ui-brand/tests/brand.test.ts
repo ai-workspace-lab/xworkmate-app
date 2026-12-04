@@ -44,18 +44,27 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     }
   })
 
-  it('shadows settings.general.item appearance at priority -1 alongside brand slots even when ctx.theme rejects overrides', () => {
-    const registered: Record<string, unknown>[] = []
+  it('registers xworkmate-appearance-themes at order 10.5 below appearance and updates theme overrides reactively', () => {
+    const registered: Array<{ options: Record<string, unknown>; component: (props: unknown) => unknown }> = []
     const provided = new Map<string, unknown>()
+    const overrideCalls: Array<Record<string, unknown>> = []
+    let overrideAttempt = 0
     apply({
       slots: {
         inject: (_name, factory) => factory(),
-        register: (options) => {
-          registered.push(options)
+        register: (options, component) => {
+          registered.push({ options, component })
           return () => {}
         },
       },
-      theme: { overrideTokens: () => { throw new Error('Rejected token') } },
+      theme: {
+        overrideTokens: (_source, tokens) => {
+          overrideAttempt += 1
+          if (overrideAttempt === 1) throw new Error('Rejected token')
+          overrideCalls.push(tokens)
+          return () => {}
+        },
+      },
       provide: (name, val) => {
         provided.set(name, val)
         return () => provided.delete(name)
@@ -64,19 +73,47 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     })
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES)).not.toHaveLength(0)
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES).every((key) => key.startsWith('--dsw-'))).toBe(true)
-    expect(registered.map((opts) => String(opts.name))).toEqual([
+    expect(registered.map((item) => String(item.options.name))).toEqual([
       'sidebar.brand.mark',
       'sidebar.brand.name',
       'conversation.hero.brand.mark',
       'settings.general.item',
     ])
-    expect(registered.find((opts) => opts.name === 'settings.general.item')).toMatchObject({
+    const settingsItem = registered.find((item) => item.options.name === 'settings.general.item')
+    expect(settingsItem?.options).toEqual({
       name: 'settings.general.item',
-      id: 'appearance',
-      order: 10,
-      priority: -1,
+      id: 'xworkmate-appearance-themes',
+      order: 10.5,
     })
-    expect(provided.get('xworkmateThemes')).toBeDefined()
+    expect(settingsItem?.options.priority).toBeUndefined()
+
+    const html = renderToStaticMarkup(createElement(settingsItem!.component as () => ReturnType<typeof createElement>))
+    expect(html).toContain('data-xw-appearance-themes="true"')
+    expect(html).toContain('data-xw-theme-catalog="true"')
+    expect(html).toContain('background-image:url(&quot;data:image/svg+xml')
+    expect(html).toContain('data-xw-theme-import-toggle="true"')
+    expect(html).toContain('data-xw-theme-search="true"')
+    for (const styleId of [
+      'minimal-work',
+      'codex-style',
+      'platform-auto',
+      'google-material',
+      'windows-fluent',
+      'macos-native',
+      'ios-glass',
+      'android-material',
+    ]) {
+      expect(html).toContain(`data-xw-theme-card="${styleId}"`)
+    }
+
+    const registry = provided.get('xworkmateThemes') as { setActiveStyleId(id: string): void } | undefined
+    expect(registry).toBeDefined()
+    registry!.setActiveStyleId('codex-style')
+    expect(overrideCalls.length).toBe(1)
+    expect(overrideCalls[0]['--dsw-alias-brand-primary']).toEqual({
+      light: '#111827',
+      dark: '#10A37F',
+    })
   })
 
   it('builds CSS stylesheet containing both light and dark token blocks', () => {

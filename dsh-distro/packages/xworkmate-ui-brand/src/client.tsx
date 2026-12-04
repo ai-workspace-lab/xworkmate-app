@@ -2,8 +2,9 @@
  * Browser half of @ai-workspace-lab/xworkmate-ui-brand.
  * Registers XWorkmate brand mark & wordmark into DSH sidebar/hero slots,
  * applies reactive 3-family Theme Style Template tokens onto ctx.theme,
- * and shadows Settings -> General -> Appearance (`id: 'appearance', priority: -1`)
- * so Color Mode and Theme Style Templates live seamlessly together.
+ * and mounts XWorkmate's 8 visual Theme Style Templates right below
+ * Settings -> General -> Appearance (`order: 10.5`) so Color Mode and
+ * Theme Style Templates fuse visually into one cohesive Appearance section.
  */
 import { createElement, useSyncExternalStore, type ReactElement } from 'react'
 import { type BrandThemeTokenPair } from './brand-tokens.js'
@@ -16,10 +17,7 @@ import {
   readActiveThemeStyleId,
   type ThemeStyleRegistry,
 } from './theme-templates.js'
-import {
-  UnifiedAppearancePanel,
-  type AppearanceColorPreference,
-} from './theme-studio-view.js'
+import { ThemeStyleCatalogSection } from './theme-studio-view.js'
 
 export * from './index.js'
 
@@ -30,8 +28,6 @@ interface SlotRegistryLike {
 
 interface ThemeServiceLike {
   overrideTokens(source: string, tokens: Record<string, BrandThemeTokenPair>): () => void
-  getTheme?(): { readonly preference: string }
-  setTheme?(id: string): void
 }
 
 export interface BrandClientContext {
@@ -41,148 +37,47 @@ export interface BrandClientContext {
     subscribe(listener: () => void): () => void
     getSnapshot(): { active: string }
   }
-  on?(event: string, listener: (...args: unknown[]) => void): () => void
   provide?(name: string, value: unknown): () => void
   effect(fn: () => (() => void) | void, label?: string): void
 }
 
-const UNIFIED_APPEARANCE_CSS = `
+const APPEARANCE_THEMES_CSS = `
 [data-content-phase="hero"] [class$="_headline"]:has(.xw-hero-identity) > [class$="_titleGroup"],
 [data-home-whale] { display: none; }
 .xw-hero-identity { display: inline-flex; align-items: center; gap: 12px; }
 .xw-hero-identity svg { flex: none; }
-.xw-unified-appearance,
+[data-slot="settings.general.item"] > :has(+ .xw-appearance-themes),
+[data-slot="settings.general.item"] > :has(+ [data-slot-item] .xw-appearance-themes) {
+  border-bottom: none !important;
+  padding-bottom: 10px !important;
+}
+.xw-appearance-themes {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 4px 0 20px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2, var(--xw-border-subtle, #E4E8F0));
+  color: var(--xw-text-primary, var(--dsw-alias-label-primary, #1C1B1F));
+}
 .xw-theme-studio {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 2px 0 8px;
-  color: var(--xw-text-primary, #1C1B1F);
-}
-.xw-theme-studio {
   padding: 16px;
   border-radius: 14px;
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
   background: var(--xw-surface-primary, #FFFFFF);
-}
-.xw-app-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-.xw-app-title-block {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.xw-app-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--xw-text-primary, #1C1B1F);
-}
-.xw-app-subtitle {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--xw-text-secondary, #667085);
-}
-.xw-color-mode-section,
-.xw-theme-gallery {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+  color: var(--xw-text-primary, var(--dsw-alias-label-primary, #1C1B1F));
 }
 .xw-theme-section-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--xw-text-secondary, #667085);
 }
-.xw-color-mode-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.xw-color-mode-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 11px;
-  border: 1px solid var(--xw-border-subtle, #E4E8F0);
-  background: var(--xw-surface-secondary, #F4F6FA);
-  color: var(--xw-text-primary, #1C1B1F);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
-}
-.xw-color-mode-btn:hover {
-  background: var(--xw-hover-bg, #EAEEF6);
-}
-.xw-color-mode-btn.is-active {
-  border-color: var(--xw-accent-primary, #0B57D0);
-  background: var(--xw-surface-primary, #FFFFFF);
-  box-shadow: 0 0 0 2px var(--xw-accent-muted, #E8F0FB);
-}
-.xw-color-mode-btn:focus-visible,
 .xw-theme-card:focus-visible,
 .xw-segmented-tab:focus-visible {
   outline: 2px solid var(--xw-accent-primary, #0B57D0);
   outline-offset: 2px;
-}
-.xw-color-preview {
-  position: relative;
-  width: 30px;
-  height: 22px;
-  flex: none;
-  border-radius: 6px;
-  border: 1px solid var(--xw-border-strong, #CBD5E1);
-  overflow: hidden;
-}
-.xw-color-preview.is-light {
-  background: #FFFFFF;
-}
-.xw-color-preview.is-light .xw-color-preview-bar {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 10px;
-  background: #E2E8F0;
-}
-.xw-color-preview.is-dark {
-  background: #141722;
-}
-.xw-color-preview.is-dark .xw-color-preview-bar {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 10px;
-  background: #283044;
-}
-.xw-color-preview.is-system {
-  background: linear-gradient(135deg, #FFFFFF 0%, #FFFFFF 50%, #141722 50%, #141722 100%);
-}
-.xw-color-mode-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 1px;
-}
-.xw-color-mode-label-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-}
-.xw-color-mode-hint {
-  font-size: 10.5px;
-  color: var(--xw-text-secondary, #667085);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.xw-app-divider {
-  height: 1px;
-  background: var(--xw-border-subtle, #E4E8F0);
-  margin: 2px 0;
 }
 .xw-theme-gallery-head {
   display: flex;
@@ -295,16 +190,16 @@ const UNIFIED_APPEARANCE_CSS = `
 }
 .xw-theme-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 10px;
 }
 .xw-theme-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 134px;
+  height: 112px;
   border-radius: 12px;
-  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  border: 1px solid rgba(15, 23, 42, 0.10);
   background: #0F172A;
   color: #F8FAFC;
   overflow: hidden;
@@ -317,7 +212,7 @@ const UNIFIED_APPEARANCE_CSS = `
 }
 .xw-theme-card.is-active {
   border-color: var(--xw-accent-primary, #0B57D0);
-  box-shadow: 0 0 0 2px var(--xw-accent-primary, #0B57D0);
+  box-shadow: 0 0 0 2px var(--xw-accent-muted, #E8F0FB), 0 6px 16px rgba(15, 23, 42, 0.14);
 }
 .xw-theme-art-bg {
   position: absolute;
@@ -434,9 +329,9 @@ const UNIFIED_APPEARANCE_CSS = `
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 11px;
-  background: rgba(9, 15, 32, 0.9);
+  gap: 4px;
+  padding: 9px 10px;
+  background: rgba(9, 15, 32, 0.92);
   backdrop-filter: blur(14px);
   opacity: 0;
   transform: translateY(10px);
@@ -497,9 +392,6 @@ const UNIFIED_APPEARANCE_CSS = `
   cursor: pointer;
 }
 @media (max-width: 560px) {
-  .xw-color-mode-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .xw-theme-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -510,7 +402,8 @@ const UNIFIED_APPEARANCE_CSS = `
 }
 @media (hover: none) {
   .xw-theme-card {
-    min-height: 152px;
+    height: auto;
+    min-height: 144px;
   }
   .xw-theme-hover-sheet {
     position: relative;
@@ -534,29 +427,17 @@ function useActiveLocale(locale?: BrandClientContext['locale']): 'zh' | 'en' {
   return active.startsWith('zh') ? 'zh' : 'en'
 }
 
-function normalizeColorPreference(value: string | undefined): AppearanceColorPreference {
-  if (value === 'light' || value === 'dark' || value === 'system') return value
-  return 'system'
-}
-
-function ConnectedUnifiedAppearance({
-  ctx,
+function ConnectedAppearanceThemes({
+  locale,
   registry,
 }: {
-  readonly ctx: BrandClientContext
+  readonly locale?: BrandClientContext['locale']
   readonly registry: ThemeStyleRegistry
 }): ReactElement {
-  const activeLocale = useActiveLocale(ctx.locale)
-  const colorPreference = useSyncExternalStore(
-    (listener) => (ctx.on ? ctx.on('theme/change', listener) : () => undefined),
-    () => normalizeColorPreference(ctx.theme?.getTheme?.()?.preference),
-    () => 'system' as AppearanceColorPreference,
-  )
-
-  return createElement(UnifiedAppearancePanel, {
+  const activeLocale = useActiveLocale(locale)
+  return createElement(ThemeStyleCatalogSection, {
+    embedded: true,
     locale: activeLocale,
-    colorPreference,
-    onChangeColorPreference: (mode) => ctx.theme?.setTheme?.(mode),
     registry,
   })
 }
@@ -583,7 +464,7 @@ function HeroIdentity({
 export const inject = ['slots', 'locale']
 
 /**
- * Mount XWorkmate brand slots, 3-family theme templates, and Unified Appearance UI into DSH client.
+ * Mount XWorkmate brand slots, 3-family theme templates, and Appearance theme catalog into DSH client.
  */
 export function apply(ctx: BrandClientContext): void {
   const initialStyleId = readActiveThemeStyleId()
@@ -604,7 +485,7 @@ export function apply(ctx: BrandClientContext): void {
           styleEl.dataset.plugin = '@ai-workspace-lab/xworkmate-ui-brand'
           document.head.appendChild(styleEl)
         }
-        styleEl.textContent = `${buildThemeStyleCssText(effective)}\n${UNIFIED_APPEARANCE_CSS}`
+        styleEl.textContent = `${buildThemeStyleCssText(effective)}\n${APPEARANCE_THEMES_CSS}`
         document.documentElement.dataset.xwThemeStyle = effective.id
         document.documentElement.dataset.xwThemePreference = selected.id
       }
@@ -648,12 +529,12 @@ export function apply(ctx: BrandClientContext): void {
     )),
   )
 
-  // Shadow upstream dsh-client-ui-theme's `appearance` item (priority 0) with lower priority (-1)
-  // so Light/Dark/System color mode and XWorkmate Theme Style Templates render together cleanly.
+  // Mount XWorkmate 8-card visual theme gallery directly below upstream Appearance (`order: 10`)
+  // and before Font Settings (`order: 11`) without shadowing upstream's Light/Dark/System selector.
   ctx.slots.inject('settings.general.item', () =>
     ctx.slots.register(
-      { name: 'settings.general.item', id: 'appearance', order: 10, priority: -1 },
-      () => createElement(ConnectedUnifiedAppearance, { ctx, registry: themeStyleRegistry }),
+      { name: 'settings.general.item', id: 'xworkmate-appearance-themes', order: 10.5 },
+      () => createElement(ConnectedAppearanceThemes, { locale: ctx.locale, registry: themeStyleRegistry }),
     ),
   )
 }

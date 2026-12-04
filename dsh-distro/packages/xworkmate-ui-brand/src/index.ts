@@ -52,15 +52,8 @@ export type {
   ThemeStyleRegistry,
   ParseCustomThemeResult,
 } from './theme-templates.js'
-export {
-  ThemeStyleCatalogSection,
-  UnifiedAppearancePanel,
-} from './theme-studio-view.js'
-export type {
-  AppearanceColorPreference,
-  ThemeStyleCatalogSectionProps,
-  UnifiedAppearancePanelProps,
-} from './theme-studio-view.js'
+export { ThemeStyleCatalogSection } from './theme-studio-view.js'
+export type { ThemeStyleCatalogSectionProps } from './theme-studio-view.js'
 
 /** Host plugin body — browser presentation ships via exports["./client"]. */
 export function apply(): void {}

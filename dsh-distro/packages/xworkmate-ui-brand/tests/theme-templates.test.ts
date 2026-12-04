@@ -7,7 +7,6 @@ import {
   THEME_STYLE_FAMILIES,
   THEME_STYLE_STORAGE_KEY,
   ThemeStyleCatalogSection,
-  UnifiedAppearancePanel,
   XWORKMATE_LIGHT_TOKENS,
   buildThemeStyleCssText,
   buildThemeStyleOverrides,
@@ -162,31 +161,27 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     expect(registry.getSnapshot().templates).toHaveLength(8)
   })
 
-  it('renders unified UnifiedAppearancePanel and visual ThemeStyleCatalogSection cleanly in SSR', () => {
-    const unifiedHtml = renderToStaticMarkup(
-      createElement(UnifiedAppearancePanel, {
+  it('renders embedded and standalone ThemeStyleCatalogSection cleanly in SSR', () => {
+    const embeddedHtml = renderToStaticMarkup(
+      createElement(ThemeStyleCatalogSection, {
+        embedded: true,
         locale: 'zh',
-        colorPreference: 'dark',
         initialActiveStyleId: 'platform-auto',
         hostPlatform: 'ios',
       }),
     )
-    expect(unifiedHtml).toContain('data-xw-appearance-panel="true"')
-    expect(unifiedHtml).toContain('data-xw-color-mode-group="true"')
-    expect(unifiedHtml).toContain('data-xw-color-mode="light"')
-    expect(unifiedHtml).toContain('data-xw-color-mode="dark" aria-pressed="true"')
-    expect(unifiedHtml).toContain('data-xw-color-mode="system"')
-    expect(unifiedHtml).toContain('data-xw-theme-catalog="true"')
-    expect(unifiedHtml.match(/data-xw-theme-card=/g)).toHaveLength(8)
-    expect(unifiedHtml.match(/data-xw-theme-hover=/g)).toHaveLength(8)
-    expect(unifiedHtml).toContain('data-xw-theme-card="platform-auto" data-xw-theme-family="platform" data-xw-theme-active="true"')
-    expect(unifiedHtml).toContain('自动匹配 iOS → iOS 玻璃主题')
-    expect(unifiedHtml).toContain('CodeX 极客终端')
-    expect(unifiedHtml).toContain('Google 主题风格')
-    expect(unifiedHtml).toContain('Windows 主题风格')
-    expect(unifiedHtml).toContain('macOS 主题风格')
-    expect(unifiedHtml).toContain('iOS 玻璃主题')
-    expect(unifiedHtml).toContain('Android 系统主题')
+    expect(embeddedHtml).toContain('data-xw-appearance-themes="true"')
+    expect(embeddedHtml).toContain('data-xw-theme-catalog="true"')
+    expect(embeddedHtml.match(/data-xw-theme-card=/g)).toHaveLength(8)
+    expect(embeddedHtml.match(/data-xw-theme-hover=/g)).toHaveLength(8)
+    expect(embeddedHtml).toContain('data-xw-theme-card="platform-auto" data-xw-theme-family="platform" data-xw-theme-active="true"')
+    expect(embeddedHtml).toContain('自动匹配 iOS → iOS 玻璃主题')
+    expect(embeddedHtml).toContain('CodeX 极客终端')
+    expect(embeddedHtml).toContain('Google 主题风格')
+    expect(embeddedHtml).toContain('Windows 主题风格')
+    expect(embeddedHtml).toContain('macOS 主题风格')
+    expect(embeddedHtml).toContain('iOS 玻璃主题')
+    expect(embeddedHtml).toContain('Android 系统主题')
 
     const standaloneHtml = renderToStaticMarkup(
       createElement(ThemeStyleCatalogSection, {
@@ -194,6 +189,7 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
         initialActiveStyleId: 'codex-style',
       }),
     )
+    expect(standaloneHtml).not.toContain('data-xw-appearance-themes="true"')
     expect(standaloneHtml).toContain('data-xw-theme-card="codex-style" data-xw-theme-family="codex" data-xw-theme-active="true"')
   })
 })
