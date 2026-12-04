@@ -22,6 +22,39 @@ export {
   type BrandMarkProps,
   type BrandNameProps,
 } from './brand-mark.js'
+export {
+  THEME_STYLE_STORAGE_KEY,
+  CUSTOM_THEME_STYLES_STORAGE_KEY,
+  THEME_STYLE_FAMILIES,
+  CURATED_THEME_STYLE_TEMPLATES,
+  detectHostPlatform,
+  resolveAutoThemeTemplateId,
+  resolveEffectiveThemeTemplate,
+  mergeThemeStyleTemplates,
+  filterThemeStyleTemplates,
+  buildThemeStyleOverrides,
+  buildThemeStyleCssText,
+  parseCustomThemeStyleTemplates,
+  serializeThemeStyleTemplates,
+  readActiveThemeStyleId,
+  writeActiveThemeStyleId,
+  readCustomThemeStyleTemplates,
+  writeCustomThemeStyleTemplates,
+  createXWorkmateThemeStyleRegistry,
+} from './theme-templates.js'
+export type {
+  ThemeStyleFamily,
+  ThemeStyleFilterFamily,
+  HostPlatformKind,
+  ThemeStyleTemplate,
+  ThemeStyleFamilyMeta,
+  ThemeStyleFilter,
+  ThemeStyleRegistrySnapshot,
+  ThemeStyleRegistry,
+  ParseCustomThemeResult,
+} from './theme-templates.js'
+export { ThemeStyleCatalogSection } from './theme-studio-view.js'
+export type { ThemeStyleCatalogSectionProps } from './theme-studio-view.js'
 
 /** Host plugin body — browser presentation ships via exports["./client"]. */
 export function apply(): void {}

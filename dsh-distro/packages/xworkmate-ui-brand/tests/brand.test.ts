@@ -44,22 +44,65 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     }
   })
 
-  it('mounts all three brand slots even when the theme rejects overrides', () => {
-    const registered: string[] = []
+  it('registers xworkmate-appearance-themes at order 10.5 below appearance and updates theme overrides reactively', () => {
+    const registered: Array<{ options: Record<string, unknown>; component: (props: unknown) => unknown }> = []
+    const provided = new Map<string, unknown>()
+    const overrideCalls: Array<Record<string, unknown>> = []
+    let overrideAttempt = 0
     apply({
       slots: {
         inject: (_name, factory) => factory(),
-        register: ({ name }) => {
-          registered.push(name)
+        register: (options, component) => {
+          registered.push({ options, component })
           return () => {}
         },
       },
-      theme: { overrideTokens: () => { throw new Error('Rejected token') } },
+      theme: {
+        overrideTokens: (_source, tokens) => {
+          overrideAttempt += 1
+          if (overrideAttempt === 1) throw new Error('Rejected token')
+          overrideCalls.push(tokens)
+          return () => {}
+        },
+      },
+      provide: (name, val) => {
+        provided.set(name, val)
+        return () => provided.delete(name)
+      },
       effect: (mount) => { mount() },
     })
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES)).not.toHaveLength(0)
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES).every((key) => key.startsWith('--dsw-'))).toBe(true)
-    expect(registered).toEqual(['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark'])
+    expect(registered.map((item) => String(item.options.name))).toEqual([
+      'sidebar.brand.mark',
+      'sidebar.brand.name',
+      'conversation.hero.brand.mark',
+      'settings.general.item',
+    ])
+    const settingsItem = registered.find((item) => item.options.name === 'settings.general.item')
+    expect(settingsItem?.options).toEqual({
+      name: 'settings.general.item',
+      id: 'xworkmate-appearance-themes',
+      order: 10.5,
+    })
+    expect(settingsItem?.options.priority).toBeUndefined()
+
+    const html = renderToStaticMarkup(createElement(settingsItem!.component as () => ReturnType<typeof createElement>))
+    expect(html).toContain('data-xw-appearance-themes="true"')
+    expect(html).toContain('data-xw-theme-catalog="true"')
+    expect(html).toContain('data-xw-theme-collapse-toggle="true"')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toContain('data-xw-theme-grid="true"')
+    expect(html).not.toContain('data-xw-theme-io-panel="true"')
+
+    const registry = provided.get('xworkmateThemes') as { setActiveStyleId(id: string): void } | undefined
+    expect(registry).toBeDefined()
+    registry!.setActiveStyleId('codex-style')
+    expect(overrideCalls.length).toBe(1)
+    expect(overrideCalls[0]['--dsw-alias-brand-primary']).toEqual({
+      light: '#111827',
+      dark: '#10A37F',
+    })
   })
 
   it('builds CSS stylesheet containing both light and dark token blocks', () => {
