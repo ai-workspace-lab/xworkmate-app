@@ -50,6 +50,7 @@ export {
   PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
   AGENT_TEAM_SCENARIO_CATEGORIES,
   CURATED_AGENT_TEAM_SCENARIOS,
+  resolveScenarioCoverBackground,
   togglePinnedScenarioId,
   sortAgentTeamScenariosByPinned,
   filterAgentTeamScenarios,
@@ -75,8 +76,14 @@ export type {
   ScenarioCategoryMeta,
   ParseCustomScenarioResult,
 } from './agent-teams-catalog.js'
-export { AgentTeamsCatalogSection } from './agent-teams-catalog-view.js'
-export type { AgentTeamsCatalogSectionProps } from './agent-teams-catalog-view.js'
+export {
+  AgentTeamsCatalogSection,
+  AgentTeamScenarioDetailView,
+} from './agent-teams-catalog-view.js'
+export type {
+  AgentTeamsCatalogSectionProps,
+  AgentTeamScenarioDetailViewProps,
+} from './agent-teams-catalog-view.js'
 
 /** Host plugin body — browser shell presentation ships via exports["./client"]. */
 export function apply(): void {}

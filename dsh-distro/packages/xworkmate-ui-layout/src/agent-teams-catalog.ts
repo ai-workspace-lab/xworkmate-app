@@ -2,6 +2,7 @@
  * Pure domain model, curated templates, custom JSON import/persistence helpers,
  * and DSH session launch dispatcher for the AgentTeams Scenario Catalog.
  */
+import { CURATED_SCENARIO_ARTWORK, FALLBACK_CATEGORY_GRADIENTS } from './scenario-artwork.js'
 
 export type AgentTeamScenarioCategory =
   | 'sre'
@@ -41,6 +42,7 @@ export interface AgentTeamScenarioTemplate {
   readonly recommendedPlugins: readonly AgentTeamPluginRef[]
   readonly promptZh: string
   readonly promptEn: string
+  readonly coverImageUrl?: string
   readonly source?: 'curated' | 'plugin' | 'custom'
   readonly ownerPluginId?: string
 }
@@ -98,8 +100,9 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
     category: 'sre',
     badgeZh: '4-Bot 闭环',
     badgeEn: '4-Bot Loop',
-    titleZh: 'SRE 4-Bot 运维闭环 & 人工闸门',
-    titleEn: 'SRE 4-Bot Closed-Loop & Human Gate',
+    titleZh: '观测驱动 SRE 自动闭环',
+    titleEn: 'Observability-Driven SRE Closed-Loop',
+    coverImageUrl: CURATED_SCENARIO_ARTWORK['sre-closed-loop'],
     summaryZh: '联动观测云 Owl、OTel/Prometheus 与工作台分析，自动完成异常采集、根因归因、最小补丁修复与人工放行回归。',
     summaryEn: 'Coordinate Owl, OTel/Prometheus, and analytics to triage anomalies, isolate root cause, craft minimal PRs, and gate production rollout.',
     deliverableZh: '根因定位报告 + 最小修复 PR + 回归验证证据',
@@ -139,6 +142,7 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
     badgeEn: 'Daily Cron',
     titleZh: '每日值守巡检 & 晨报生成',
     titleEn: 'Daily Ops Inspection & Briefing',
+    coverImageUrl: CURATED_SCENARIO_ARTWORK['daily-briefing-cron'],
     summaryZh: '按定时任务巡检核心服务错误率、P99 延迟、昨夜发布变更与遗留待办，自动输出结构化晨报。',
     summaryEn: 'Inspect error rates, P99 latency, overnight deployments, and open tasks on schedule, then compile a crisp morning briefing.',
     deliverableZh: '每日服务健康 / 告警变化 / 待办优先级简报 (Markdown)',
@@ -174,6 +178,7 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
     badgeEn: 'Multi-Repo PR',
     titleZh: '多仓 PR 联合评审 & 安全门禁',
     titleEn: 'Multi-Repo PR Review & Security Gate',
+    coverImageUrl: CURATED_SCENARIO_ARTWORK['multi-repo-pr-review'],
     summaryZh: '并行评审关联仓库代码变更、依赖契约与安全红线，输出分级风险单并在合并前触发人工确认。',
     summaryEn: 'Review cross-repo diffs, contract alignment, and security baselines in parallel, producing severity-ranked findings before merge approval.',
     deliverableZh: '分级风险清单 (P0/P1/P2) + 安全基线检查单 + 可合并结论',
@@ -211,6 +216,7 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
     badgeEn: 'Content Factory',
     titleZh: '技术内容多端创作工厂',
     titleEn: 'Multi-Channel Tech Content Factory',
+    coverImageUrl: CURATED_SCENARIO_ARTWORK['indie-content-factory'],
     summaryZh: '从真实工程排查日志与截图提炼素材，并行产出深度长文、小红书图文文案与可复现 C+V 提示词。',
     summaryEn: 'Distill real debugging logs and screenshots into long-form technical articles, social carousel copy, and reproducible prompts.',
     deliverableZh: '深度长文 (公众号/博客) + 小红书卡片文案 + C+V 提示词清单',
@@ -248,6 +254,7 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
     badgeEn: 'Data Clean',
     titleZh: '多格式文件清洗 & 账单/日志对账',
     titleEn: 'Multi-Format File Cleaning & Reconciliation',
+    coverImageUrl: CURATED_SCENARIO_ARTWORK['data-reconciliation-clean'],
     summaryZh: '批量解析 CSV/JSON/日志/报表，自动去重、统一字段口径、标出异常差异并生成可复现脚本。',
     summaryEn: 'Parse CSV/JSON/logs in batch, deduplicate and normalize schemas, flag discrepancies, and emit deterministic scripts.',
     deliverableZh: '标准化数据集 (CSV/JSON) + 异常差异对账单 + 可复现清洗脚本',
@@ -281,6 +288,7 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
     badgeEn: 'Research',
     titleZh: '竞品与开源生态深度调研',
     titleEn: 'Competitor & Ecosystem Deep Research',
+    coverImageUrl: CURATED_SCENARIO_ARTWORK['ecosystem-competitor-research'],
     summaryZh: '多路并行调研目标产品交互、插件市场、扩展架构与用户痛点，沉淀可落地的产品对比矩阵。',
     summaryEn: 'Run parallel product UX and technical plugin architecture research to produce an actionable comparison matrix and roadmap.',
     deliverableZh: '多维对标矩阵 + 架构优缺点拆解 + 分阶段落地路线图',
@@ -508,6 +516,29 @@ export function createAgentTeamScenarioCatalogRegistry(
   }
 }
 
+function sanitizeCoverImageUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (!trimmed) return undefined
+  const lower = trimmed.toLowerCase()
+  if (lower.startsWith('https://') || lower.startsWith('http://') || lower.startsWith('data:image/')) {
+    // Prevent CSS url(...) quote/paren injection when interpolated into style backgroundImage.
+    if (/[\r\n"()]/.test(trimmed)) return undefined
+    return trimmed
+  }
+  return undefined
+}
+
+export function resolveScenarioCoverBackground(
+  template: Pick<AgentTeamScenarioTemplate, 'category' | 'coverImageUrl'>,
+): string {
+  const safeUrl = sanitizeCoverImageUrl(template.coverImageUrl)
+  if (safeUrl) {
+    return `url("${safeUrl}")`
+  }
+  return FALLBACK_CATEGORY_GRADIENTS[template.category] ?? FALLBACK_CATEGORY_GRADIENTS.engineering
+}
+
 function asTrimmedString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
@@ -621,6 +652,15 @@ export function parseCustomScenarioTemplates(rawJson: string): ParseCustomScenar
       .map(normalizePluginRef)
       .filter((item): item is AgentTeamPluginRef => item !== null)
 
+    const rawCoverImageUrl = record.coverImageUrl
+    const coverImageUrl = sanitizeCoverImageUrl(rawCoverImageUrl)
+    if (typeof rawCoverImageUrl === 'string' && rawCoverImageUrl.trim().length > 0 && !coverImageUrl) {
+      return {
+        ok: false,
+        error: `模板 "${id}" 的 coverImageUrl 仅允许安全的 https://、http:// 或 data:image/ 地址。`,
+      }
+    }
+
     templates.push({
       id,
       category,
@@ -637,6 +677,7 @@ export function parseCustomScenarioTemplates(rawJson: string): ParseCustomScenar
       recommendedPlugins,
       promptZh,
       promptEn,
+      ...(coverImageUrl ? { coverImageUrl } : {}),
       source: 'custom',
     })
   }

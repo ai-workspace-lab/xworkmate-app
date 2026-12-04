@@ -66,6 +66,10 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
       kind: 'list',
       scope: 'root',
     })
+    expect((botTeamMain?.children as Record<string, unknown>)?.['bot-team.scenario-detail']).toEqual({
+      kind: 'list',
+      scope: 'root',
+    })
     expect((botTeamMain?.children as Record<string, unknown>)?.['bot-team.status-cards']).toEqual({
       kind: 'list',
       scope: 'root',
@@ -83,11 +87,41 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
       }),
     )
     expect(renderedBotTeam).toContain('data-slot="bot-team.catalog"')
-    expect(renderedBotTeam).toContain('data-slot="bot-team.status-cards"')
-    expect(renderedBotTeam).toContain('data-slot="bot-team.sections"')
+    expect(renderedBotTeam).not.toContain('data-slot="bot-team.status-cards"')
+    expect(renderedBotTeam).not.toContain('data-slot="bot-team.sections"')
     expect(renderedBotTeam).toContain('data-xw-scenario-catalog="true"')
     expect(renderedBotTeam.match(/data-xw-scenario-card=/g)).toHaveLength(6)
+    expect(renderedBotTeam.match(/data-xw-scenario-visual="true"/g)).toHaveLength(6)
     expect(renderedBotTeam).not.toContain('data-xw-dbot-section="reserved"')
+
+    const renderedSreDetail = renderToStaticMarkup(
+      createElement(BotTeamPanel, {
+        onOpenAgentTeams: () => undefined,
+        onOpenMarket: () => undefined,
+        initialActiveScenarioId: 'sre-closed-loop',
+        renderSlot: (slotName) =>
+          createElement('div', { 'data-slot': slotName }, `Slot:${slotName}`),
+      }),
+    )
+    expect(renderedSreDetail).toContain('data-xw-scenario-detail="sre-closed-loop"')
+    expect(renderedSreDetail).toContain('data-xw-scenario-back="true"')
+    expect(renderedSreDetail).toContain('data-slot="bot-team.status-cards"')
+    expect(renderedSreDetail).toContain('data-slot="bot-team.sections"')
+    expect(renderedSreDetail).toContain('data-slot="bot-team.scenario-detail"')
+
+    const renderedCronDetail = renderToStaticMarkup(
+      createElement(BotTeamPanel, {
+        onOpenAgentTeams: () => undefined,
+        onOpenMarket: () => undefined,
+        initialActiveScenarioId: 'daily-briefing-cron',
+        renderSlot: (slotName) =>
+          createElement('div', { 'data-slot': slotName }, `Slot:${slotName}`),
+      }),
+    )
+    expect(renderedCronDetail).toContain('data-xw-scenario-detail="daily-briefing-cron"')
+    expect(renderedCronDetail).toContain('data-slot="bot-team.scenario-detail"')
+    expect(renderedCronDetail).not.toContain('data-slot="bot-team.status-cards"')
+    expect(renderedCronDetail).not.toContain('data-slot="bot-team.sections"')
 
     const botTeamFactory = registeredComponents.get('main:bot-team')
     expect(botTeamFactory).toBeDefined()

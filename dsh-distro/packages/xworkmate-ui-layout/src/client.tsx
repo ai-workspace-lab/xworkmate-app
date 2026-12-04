@@ -1,6 +1,7 @@
 /** XWorkmate navigation, Bot Team panel, Scenario Catalog, and the session terminal entry. */
 import {
   createElement,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,10 +14,16 @@ import {
   CURATED_AGENT_TEAM_SCENARIOS,
   createAgentTeamScenarioCatalogRegistry,
   dispatchAgentTeamScenarioLaunch,
+  readPinnedScenarioIds,
+  togglePinnedScenarioId,
+  writePinnedScenarioIds,
   type AgentTeamScenarioCatalogRegistry,
   type AgentTeamScenarioTemplate,
 } from './agent-teams-catalog.js'
-import { AgentTeamsCatalogSection } from './agent-teams-catalog-view.js'
+import {
+  AgentTeamScenarioDetailView,
+  AgentTeamsCatalogSection,
+} from './agent-teams-catalog-view.js'
 
 export * from './index.js'
 
@@ -223,17 +230,62 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   gap: 12px;
 }
 .xw-scenario-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
-  background: var(--xw-surface-secondary, #F8FAFC);
+  background: #0F172A;
+  color: #F8FAFC;
+  overflow: hidden;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.xw-scenario-visual-card {
+  min-height: 238px;
+}
+.xw-scenario-card.is-interactive {
+  cursor: pointer;
 }
 .xw-scenario-card.is-pinned {
-  border-color: var(--xw-accent-primary, #0B57D0);
-  box-shadow: 0 2px 10px rgba(11, 87, 208, 0.08);
+  border-color: #60A5FA;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.22);
+}
+.xw-scenario-card.is-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+}
+.xw-scenario-art-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.xw-scenario-visual-card:hover .xw-scenario-art-bg,
+.xw-scenario-visual-card:focus-within .xw-scenario-art-bg {
+  transform: scale(1.06);
+}
+.xw-scenario-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 18, 36, 0.34) 0%,
+    rgba(10, 18, 36, 0.14) 44%,
+    rgba(8, 13, 28, 0.86) 100%
+  );
+  pointer-events: none;
+}
+.xw-scenario-face {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px;
+  min-height: 210px;
 }
 .xw-scenario-card-meta {
   display: flex;
@@ -248,40 +300,45 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   gap: 6px;
 }
 .xw-scenario-pin-btn {
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid var(--xw-border-subtle, #CBD5E1);
-  background: var(--xw-surface-primary, #FFFFFF);
-  color: var(--xw-text-secondary, #667085);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(8px);
+  color: #F1F5F9;
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 .xw-scenario-pin-btn:hover {
-  background: var(--xw-hover-bg, #EAEEF6);
-  color: var(--xw-text-primary, #1C1B1F);
+  background: rgba(15, 23, 42, 0.72);
+  color: #FFFFFF;
 }
 .xw-scenario-pin-btn.is-pinned {
-  background: var(--xw-accent-muted, #E8F0FB);
-  border-color: var(--xw-accent-primary, #0B57D0);
-  color: var(--xw-accent-primary, #0B57D0);
+  background: rgba(37, 99, 235, 0.85);
+  border-color: #93C5FD;
+  color: #FFFFFF;
   font-weight: 600;
 }
 .xw-scenario-badge {
   font-size: 11px;
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: var(--xw-accent-muted, #E8F0FB);
-  color: var(--xw-accent-primary, #0B57D0);
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #E0F2FE;
 }
 .xw-scenario-gate-chip {
   font-size: 11px;
   font-weight: 500;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: var(--xw-warn-bg, #FEF3C7);
-  color: var(--xw-warn-text, #92400E);
+  background: rgba(245, 158, 11, 0.28);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(252, 211, 77, 0.4);
+  color: #FEF3C7;
 }
 .xw-scenario-custom-wrap {
   display: inline-flex;
@@ -292,36 +349,81 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 999px;
-  border: 1px solid var(--xw-border-subtle, #CBD5E1);
-  color: var(--xw-text-secondary, #667085);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.45);
+  color: #E2E8F0;
 }
 .xw-scenario-plugin-source-chip {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 999px;
-  border: 1px solid var(--xw-border-subtle, #CBD5E1);
-  background: var(--xw-surface-primary, #FFFFFF);
-  color: var(--xw-text-secondary, #667085);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.45);
+  color: #E2E8F0;
 }
 .xw-scenario-remove-btn {
   border: none;
   background: transparent;
-  color: var(--xw-text-secondary, #667085);
+  color: #E2E8F0;
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
   padding: 2px 4px;
 }
+.xw-scenario-resting-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: opacity 0.18s ease;
+}
 .xw-scenario-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #FFFFFF;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.xw-scenario-resting-caption {
+  font-size: 11px;
+  color: rgba(226, 232, 240, 0.86);
+}
+.xw-scenario-hover-sheet {
+  position: absolute;
+  inset: 44px 0 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  background: rgba(9, 15, 32, 0.86);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  overflow-y: auto;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.xw-scenario-visual-card:hover .xw-scenario-hover-sheet,
+.xw-scenario-visual-card:focus-within .xw-scenario-hover-sheet {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.xw-scenario-visual-card:hover .xw-scenario-resting-footer,
+.xw-scenario-visual-card:focus-within .xw-scenario-resting-footer {
+  opacity: 0;
+}
+.xw-scenario-hover-title {
+  font-size: 14px;
   font-weight: 600;
+  color: #FFFFFF;
 }
 .xw-scenario-summary {
   margin: 0;
   font-size: 12px;
-  line-height: 1.55;
-  color: var(--xw-text-secondary, #667085);
+  line-height: 1.5;
+  color: #CBD5E1;
 }
 .xw-scenario-roles {
   display: flex;
@@ -336,20 +438,22 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   gap: 4px;
 }
 .xw-scenario-role-arrow {
-  color: var(--xw-text-secondary, #667085);
+  color: #94A3B8;
 }
 .xw-scenario-role-chip {
   padding: 2px 7px;
   border-radius: 6px;
-  background: var(--xw-surface-primary, #FFFFFF);
-  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #F1F5F9;
 }
 .xw-scenario-deliverable {
   font-size: 12px;
-  padding: 7px 9px;
+  padding: 6px 9px;
   border-radius: 8px;
-  background: var(--xw-surface-primary, #FFFFFF);
-  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #E2E8F0;
 }
 .xw-scenario-plugins {
   display: flex;
@@ -360,20 +464,33 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 6px;
-  background: var(--xw-surface-primary, #FFFFFF);
-  border: 1px solid var(--xw-border-subtle, #E4E8F0);
-  color: var(--xw-text-secondary, #667085);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #CBD5E1;
 }
 .xw-scenario-plugin-chip.is-required {
-  color: var(--xw-accent-primary, #0B57D0);
-  border-color: var(--xw-accent-primary, #0B57D0);
+  color: #93C5FD;
+  border-color: rgba(147, 197, 253, 0.55);
 }
 .xw-scenario-actions {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
   margin-top: auto;
-  padding-top: 4px;
+  padding-top: 2px;
+}
+.xw-frosted-btn {
+  padding: 7px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+  color: #F8FAFC;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.xw-frosted-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 .xw-scenario-btn-primary {
   padding: 8px 12px;
@@ -388,6 +505,125 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
 }
 .xw-scenario-btn-primary:hover {
   opacity: 0.92;
+}
+.xw-detail-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.xw-detail-hero {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: #0B1330;
+  color: #F8FAFC;
+}
+.xw-detail-hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+.xw-detail-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(8, 15, 34, 0.84) 0%, rgba(12, 24, 52, 0.68) 100%);
+  pointer-events: none;
+}
+.xw-detail-hero-content {
+  position: relative;
+  z-index: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.xw-detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.xw-detail-topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xw-detail-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.xw-detail-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #E2E8F0;
+  max-width: 820px;
+}
+.xw-detail-hero-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.xw-detail-spec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.xw-detail-spec-card .xw-scenario-role-chip,
+.xw-detail-spec-card .xw-scenario-deliverable,
+.xw-detail-spec-card .xw-scenario-plugin-chip {
+  background: var(--xw-surface-secondary, #F4F6FA);
+  border-color: var(--xw-border-subtle, #E4E8F0);
+  color: var(--xw-text-primary, #1C1B1F);
+}
+.xw-detail-spec-card .xw-scenario-plugin-chip.is-required {
+  color: var(--xw-accent-primary, #0B57D0);
+  border-color: var(--xw-accent-primary, #0B57D0);
+}
+.xw-detail-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.xw-detail-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-scenario-prompt-preview {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: var(--xw-surface-secondary, #F4F6FA);
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (hover: none) {
+  .xw-scenario-visual-card {
+    min-height: 200px;
+  }
+  .xw-scenario-hover-sheet {
+    position: relative;
+    inset: auto;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .xw-scenario-resting-footer {
+    display: none;
+  }
 }
 .xw-catalog-empty {
   display: flex;
@@ -468,6 +704,7 @@ export function BotTeamPanel({
   onLaunchScenario,
   registry,
   locale = 'zh',
+  initialActiveScenarioId = null,
   renderSlot,
 }: {
   onOpenAgentTeams: () => void
@@ -475,50 +712,100 @@ export function BotTeamPanel({
   onLaunchScenario?: (template: AgentTeamScenarioTemplate) => void
   registry?: AgentTeamScenarioCatalogRegistry
   locale?: 'zh' | 'en'
+  initialActiveScenarioId?: string | null
   renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode
 }): ReactElement {
   const isZh = locale === 'zh'
-  const catalogSlot = typeof renderSlot === 'function' ? renderSlot('bot-team.catalog', {}) : null
-  const statusCards = typeof renderSlot === 'function' ? renderSlot('bot-team.status-cards', {}) : null
-  const sections = typeof renderSlot === 'function' ? renderSlot('bot-team.sections', {}) : null
+  const [activeScenario, setActiveScenario] = useState<AgentTeamScenarioTemplate | null>(() => {
+    if (!initialActiveScenarioId) return null
+    const pool = registry ? registry.getSnapshot() : CURATED_AGENT_TEAM_SCENARIOS
+    return pool.find((item) => item.id === initialActiveScenarioId) ?? null
+  })
+  const [pinnedIds, setPinnedIds] = useState<readonly string[]>([])
+
+  useEffect(() => {
+    const loadedPins = readPinnedScenarioIds()
+    if (loadedPins.length > 0) {
+      setPinnedIds(loadedPins)
+    }
+  }, [])
+
+  const handleTogglePin = (templateId: string): void => {
+    const nextPinned = togglePinnedScenarioId(pinnedIds, templateId)
+    setPinnedIds(nextPinned)
+    writePinnedScenarioIds(nextPinned)
+  }
+
+  const catalogSlot = !activeScenario && typeof renderSlot === 'function' ? renderSlot('bot-team.catalog', {}) : null
+  const isSreScenario = activeScenario?.id === 'sre-closed-loop'
+  const statusCardsSlot =
+    isSreScenario && typeof renderSlot === 'function'
+      ? renderSlot('bot-team.status-cards', { scenarioId: activeScenario.id })
+      : null
+  const liveSectionSlot =
+    isSreScenario && typeof renderSlot === 'function'
+      ? renderSlot('bot-team.sections', { scenarioId: activeScenario.id })
+      : null
+  const detailSlot =
+    activeScenario && typeof renderSlot === 'function'
+      ? renderSlot('bot-team.scenario-detail', { scenarioId: activeScenario.id, template: activeScenario })
+      : null
+
   return (
     <section className="xw-bot-team-panel" data-xw-panel="bot-team">
       <div className="xw-bot-team-stack">
-        <div className="xw-panel-card">
-          <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600 }}>Bot 团队 · Agent Teams</h2>
-          <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--xw-text-secondary, #667085)' }}>
-            {isZh
-              ? '多智能体协同由 @nanmicoder/dsh-agent-teams 驱动；开放插槽 bot-team.catalog / bot-team.status-cards / bot-team.sections 支持第三方插件直接扩展场景模板与实时状态卡片。'
-              : 'Multi-agent collaboration powered by @nanmicoder/dsh-agent-teams with open slots (bot-team.catalog, bot-team.status-cards, bot-team.sections) for external plugins.'}
-          </p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="xw-chip-btn"
-              onClick={onOpenAgentTeams}
-            >
-              {isZh ? '打开 AgentTeams 实时监控' : 'Open AgentTeams Monitor'}
-            </button>
-            {onOpenMarket && (
-              <button
-                type="button"
-                className="xw-chip-btn"
-                onClick={onOpenMarket}
-              >
-                {isZh ? '打开插件市场' : 'Open Plugin Market'}
-              </button>
-            )}
-          </div>
-        </div>
-        <AgentTeamsCatalogSection
-          locale={locale}
-          registry={registry}
-          extraSlotCards={catalogSlot}
-          onLaunchTemplate={onLaunchScenario}
-          onOpenMarket={onOpenMarket}
-        />
-        {statusCards && <div className="xw-bot-team-cards-grid">{statusCards}</div>}
-        {sections}
+        {activeScenario ? (
+          <AgentTeamScenarioDetailView
+            template={activeScenario}
+            locale={locale}
+            isPinned={pinnedIds.includes(activeScenario.id)}
+            onBack={() => setActiveScenario(null)}
+            onTogglePin={handleTogglePin}
+            onLaunchTemplate={onLaunchScenario}
+            statusCardsSlot={statusCardsSlot}
+            liveSectionSlot={liveSectionSlot}
+            detailSlot={detailSlot}
+          />
+        ) : (
+          <>
+            <div className="xw-panel-card">
+              <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600 }}>Bot 团队 · Agent Teams</h2>
+              <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--xw-text-secondary, #667085)' }}>
+                {isZh
+                  ? '多智能体协同由 @nanmicoder/dsh-agent-teams 驱动；点击下方场景卡片可进入对应团队详情、实时运行面板与连接器状态，并支持插件通过 bot-team.catalog / bot-team.scenario-detail 扩展。'
+                  : 'Multi-agent collaboration powered by @nanmicoder/dsh-agent-teams; click any scenario card to inspect its detail workflow and runtime status, extensible via bot-team.catalog and bot-team.scenario-detail.'}
+              </p>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="xw-chip-btn"
+                  onClick={onOpenAgentTeams}
+                >
+                  {isZh ? '打开 AgentTeams 实时监控' : 'Open AgentTeams Monitor'}
+                </button>
+                {onOpenMarket && (
+                  <button
+                    type="button"
+                    className="xw-chip-btn"
+                    onClick={onOpenMarket}
+                  >
+                    {isZh ? '打开插件市场' : 'Open Plugin Market'}
+                  </button>
+                )}
+              </div>
+            </div>
+            <AgentTeamsCatalogSection
+              locale={locale}
+              registry={registry}
+              pinnedIds={pinnedIds}
+              onTogglePin={handleTogglePin}
+              onSelectTemplate={(template) => setActiveScenario(template)}
+              extraSlotCards={catalogSlot}
+              onLaunchTemplate={onLaunchScenario}
+              onOpenMarket={onOpenMarket}
+            />
+          </>
+        )}
       </div>
     </section>
   )
@@ -681,6 +968,7 @@ export function apply(ctx: CordisClientContext): void {
         key: 'bot-team',
         children: {
           'bot-team.catalog': { kind: 'list', scope: 'root' },
+          'bot-team.scenario-detail': { kind: 'list', scope: 'root' },
           'bot-team.status-cards': { kind: 'list', scope: 'root' },
           'bot-team.sections': { kind: 'list', scope: 'root' },
         },

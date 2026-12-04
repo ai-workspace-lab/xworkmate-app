@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   AGENT_TEAM_SCENARIO_CATEGORIES,
+  AgentTeamScenarioDetailView,
   AgentTeamsCatalogSection,
   CURATED_AGENT_TEAM_SCENARIOS,
   CUSTOM_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
@@ -14,6 +15,7 @@ import {
   parseCustomScenarioTemplates,
   readCustomScenarioTemplates,
   readPinnedScenarioIds,
+  resolveScenarioCoverBackground,
   sortAgentTeamScenariosByPinned,
   togglePinnedScenarioId,
   writeCustomScenarioTemplates,
@@ -46,6 +48,8 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       expect(template.deliverableEn.trim().length).toBeGreaterThan(0)
       expect(template.promptZh.trim().length).toBeGreaterThan(20)
       expect(template.promptEn.trim().length).toBeGreaterThan(20)
+      expect(template.coverImageUrl?.startsWith('data:image/')).toBe(true)
+      expect(resolveScenarioCoverBackground(template)).toContain('url("data:image/')
       expect(template.roles.length).toBeGreaterThanOrEqual(3)
       expect(template.recommendedPlugins.some((p) => p.id === '@nanmicoder/dsh-agent-teams' && p.required === true)).toBe(true)
     }
@@ -141,6 +145,16 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
 
     expect(parseCustomScenarioTemplates('{invalid')).toMatchObject({ ok: false })
     expect(parseCustomScenarioTemplates(JSON.stringify({ id: 'missing-fields' }))).toMatchObject({ ok: false })
+    expect(
+      parseCustomScenarioTemplates(
+        JSON.stringify({
+          id: 'unsafe-cover',
+          titleZh: '非法封面',
+          promptZh: '测试非法封面拦截规则',
+          coverImageUrl: 'javascript:alert(1)',
+        }),
+      ),
+    ).toMatchObject({ ok: false })
     expect(parseCustomScenarioTemplates('[]')).toMatchObject({ ok: false })
   })
 
@@ -176,11 +190,11 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     expect(merged[0].titleZh).toBe('定制 SRE 闭环')
     expect(merged[0].source).toBe('custom')
     expect(merged[6].id).toBe('custom-extra')
-    expect(CURATED_AGENT_TEAM_SCENARIOS[0].titleZh).toBe('SRE 4-Bot 运维闭环 & 人工闸门')
+    expect(CURATED_AGENT_TEAM_SCENARIOS[0].titleZh).toBe('观测驱动 SRE 自动闭环')
 
     const restored = mergeAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, [])
     expect(restored).toHaveLength(6)
-    expect(restored[0].titleZh).toBe('SRE 4-Bot 运维闭环 & 人工闸门')
+    expect(restored[0].titleZh).toBe('观测驱动 SRE 自动闭环')
   })
 
   it('reads and writes custom templates safely via storage and logs malformed storage without throwing', () => {
@@ -242,7 +256,10 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
 
     expect(html).toContain('data-xw-scenario-catalog="true"')
     expect(html.match(/data-xw-scenario-card=/g)).toHaveLength(6)
-    expect(html).toContain('SRE 4-Bot 运维闭环 &amp; 人工闸门')
+    expect(html.match(/data-xw-scenario-visual="true"/g)).toHaveLength(6)
+    expect(html.match(/data-xw-scenario-cover=/g)).toHaveLength(6)
+    expect(html.match(/data-xw-scenario-hover-detail=/g)).toHaveLength(6)
+    expect(html).toContain('观测驱动 SRE 自动闭环')
     expect(html).toContain('每日值守巡检 &amp; 晨报生成')
     expect(html).toContain('多仓 PR 联合评审 &amp; 安全门禁')
     expect(html).toContain('技术内容多端创作工厂')
@@ -379,5 +396,29 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     expect(firstCardIdx).toBeGreaterThan(-1)
     expect(firstCardIdx).toBeLessThan(secondCardIdx)
     expect(secondCardIdx).toBeLessThan(thirdCardIdx)
+  })
+
+  it('renders AgentTeamScenarioDetailView with back button, live SRE slots, detailSlot, and prompt preview', () => {
+    const html = renderToStaticMarkup(
+      createElement(AgentTeamScenarioDetailView, {
+        template: CURATED_AGENT_TEAM_SCENARIOS[0],
+        locale: 'zh',
+        isPinned: true,
+        onBack: () => undefined,
+        onTogglePin: () => undefined,
+        statusCardsSlot: createElement('div', { 'data-slot': 'bot-team.status-cards' }, 'ACP/Owl/OTel'),
+        liveSectionSlot: createElement('div', { 'data-slot': 'bot-team.sections' }, 'VirtualOpsTeam'),
+        detailSlot: createElement('div', { 'data-slot': 'bot-team.scenario-detail' }, 'Extension'),
+      }),
+    )
+
+    expect(html).toContain('data-xw-scenario-detail="sre-closed-loop"')
+    expect(html).toContain('data-xw-scenario-back="true"')
+    expect(html).toContain('返回场景模板目录')
+    expect(html).toContain('data-xw-scenario-status-cards="true"')
+    expect(html).toContain('data-slot="bot-team.status-cards"')
+    expect(html).toContain('data-slot="bot-team.sections"')
+    expect(html).toContain('data-slot="bot-team.scenario-detail"')
+    expect(html).toContain('data-xw-scenario-prompt-preview="true"')
   })
 })
