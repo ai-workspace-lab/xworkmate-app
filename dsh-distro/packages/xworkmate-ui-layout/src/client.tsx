@@ -1,8 +1,43 @@
-/** XWorkmate navigation, Bot Team panel, and the session terminal entry. */
-import { createElement, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+/** XWorkmate navigation, Bot Team panel, Scenario Catalog, and the session terminal entry. */
+import {
+  createElement,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
+import {
+  CURATED_AGENT_TEAM_SCENARIOS,
+  createAgentTeamScenarioCatalogRegistry,
+  dispatchAgentTeamScenarioLaunch,
+  type AgentTeamScenarioCatalogRegistry,
+  type AgentTeamScenarioTemplate,
+} from './agent-teams-catalog.js'
+import { AgentTeamsCatalogSection } from './agent-teams-catalog-view.js'
 
 export * from './index.js'
+
+interface LocaleServiceLike {
+  subscribe(listener: () => void): () => void
+  getSnapshot(): { active: string }
+}
+
+interface UiWorkspaceServiceLike {
+  startSession?(
+    workspaceId?: string,
+    options?: {
+      readonly prompt?: string
+      readonly whenDraftExists?: 'replace' | 'append' | 'keep'
+    },
+  ): void
+}
+
+interface UiConversationServiceLike {
+  setDraft?(text: string): void
+}
 
 interface CordisClientContext {
   slots: {
@@ -13,6 +48,7 @@ interface CordisClientContext {
     selectPanel(panelId: string | null): void
   }
   get<T = unknown>(name: string): T | undefined
+  provide?(name: string, value: unknown): () => void
   effect(fn: () => (() => void) | void, label?: string): void
 }
 
@@ -34,6 +70,9 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   --xw-text-secondary: #9CA3AF;
   --xw-hover-bg: #2A3248;
   --xw-accent-primary: #4B8FE8;
+  --xw-accent-muted: rgba(75, 143, 232, 0.16);
+  --xw-warn-bg: rgba(245, 158, 11, 0.16);
+  --xw-warn-text: #FBBF24;
 }
 .xw-bot-team-stack {
   max-width: 1120px;
@@ -61,7 +100,294 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   background: var(--xw-surface-secondary, #F4F6FA);
   color: inherit;
   font: inherit;
+  font-size: 12px;
   cursor: pointer;
+}
+.xw-chip-btn:hover {
+  background: var(--xw-hover-bg, #EAEEF6);
+}
+.xw-catalog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.xw-catalog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.xw-catalog-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xw-catalog-count {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--xw-accent-muted, #E8F0FB);
+  color: var(--xw-accent-primary, #0B57D0);
+}
+.xw-catalog-subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-catalog-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xw-catalog-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.xw-catalog-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.xw-filter-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: transparent;
+  color: var(--xw-text-secondary, #667085);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.xw-filter-pill.is-active {
+  background: var(--xw-accent-muted, #E8F0FB);
+  border-color: var(--xw-accent-primary, #0B57D0);
+  color: var(--xw-accent-primary, #0B57D0);
+  font-weight: 600;
+}
+.xw-catalog-search {
+  min-width: 220px;
+  flex: 1 1 220px;
+  max-width: 320px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: var(--xw-surface-secondary, #F4F6FA);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.xw-catalog-import-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--xw-border-subtle, #CBD5E1);
+  background: var(--xw-surface-secondary, #F8FAFC);
+}
+.xw-catalog-import-help {
+  font-size: 12px;
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-catalog-import-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--xw-border-subtle, #CBD5E1);
+  background: var(--xw-surface-primary, #FFFFFF);
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+.xw-catalog-import-error {
+  font-size: 12px;
+  color: #DC2626;
+}
+.xw-catalog-import-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xw-catalog-grid,
+.xw-catalog-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+.xw-scenario-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: var(--xw-surface-secondary, #F8FAFC);
+}
+.xw-scenario-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.xw-scenario-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--xw-accent-muted, #E8F0FB);
+  color: var(--xw-accent-primary, #0B57D0);
+}
+.xw-scenario-gate-chip {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--xw-warn-bg, #FEF3C7);
+  color: var(--xw-warn-text, #92400E);
+}
+.xw-scenario-custom-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.xw-scenario-custom-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--xw-border-subtle, #CBD5E1);
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-scenario-plugin-source-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--xw-border-subtle, #CBD5E1);
+  background: var(--xw-surface-primary, #FFFFFF);
+  color: var(--xw-text-secondary, #667085);
+  margin-left: auto;
+}
+.xw-scenario-remove-btn {
+  border: none;
+  background: transparent;
+  color: var(--xw-text-secondary, #667085);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+}
+.xw-scenario-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.xw-scenario-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-scenario-roles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+}
+.xw-scenario-role-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.xw-scenario-role-arrow {
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-scenario-role-chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--xw-surface-primary, #FFFFFF);
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+}
+.xw-scenario-deliverable {
+  font-size: 12px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--xw-surface-primary, #FFFFFF);
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+}
+.xw-scenario-plugins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.xw-scenario-plugin-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--xw-surface-primary, #FFFFFF);
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-scenario-plugin-chip.is-required {
+  color: var(--xw-accent-primary, #0B57D0);
+  border-color: var(--xw-accent-primary, #0B57D0);
+}
+.xw-scenario-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.xw-scenario-btn-primary {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--xw-accent-primary, #0B57D0);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.xw-scenario-btn-primary:hover {
+  opacity: 0.92;
+}
+.xw-catalog-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--xw-border-subtle, #CBD5E1);
+  color: var(--xw-text-secondary, #667085);
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .xw-bot-team-panel {
+    padding: calc(12px + var(--dsh-frame-top-clearance, 0px)) 12px 20px;
+  }
+  .xw-panel-card {
+    padding: 14px;
+  }
+  .xw-catalog-grid,
+  .xw-catalog-slot-grid,
+  .xw-bot-team-cards-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .xw-catalog-search {
+    max-width: none;
+    width: 100%;
+  }
 }
 /* The pinned DSH sidebar lays out footer slots horizontally at both widths. */
 :is([class$="_collapsed"], [class*="_collapsed "]) [class$="_footerActions"],
@@ -110,11 +436,21 @@ function BotTeamIcon({ size = 16 }: { size?: number }): ReactElement {
 
 export function BotTeamPanel({
   onOpenAgentTeams,
+  onOpenMarket,
+  onLaunchScenario,
+  registry,
+  locale = 'zh',
   renderSlot,
 }: {
   onOpenAgentTeams: () => void
+  onOpenMarket?: () => void
+  onLaunchScenario?: (template: AgentTeamScenarioTemplate) => void
+  registry?: AgentTeamScenarioCatalogRegistry
+  locale?: 'zh' | 'en'
   renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode
 }): ReactElement {
+  const isZh = locale === 'zh'
+  const catalogSlot = typeof renderSlot === 'function' ? renderSlot('bot-team.catalog', {}) : null
   const statusCards = typeof renderSlot === 'function' ? renderSlot('bot-team.status-cards', {}) : null
   const sections = typeof renderSlot === 'function' ? renderSlot('bot-team.sections', {}) : null
   return (
@@ -123,7 +459,9 @@ export function BotTeamPanel({
         <div className="xw-panel-card">
           <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600 }}>Bot 团队 · Agent Teams</h2>
           <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--xw-text-secondary, #667085)' }}>
-            多智能体协同由 @nanmicoder/dsh-agent-teams 驱动；安装的可选运维、连接器与子代理插件会自动在此注册实时状态卡片。
+            {isZh
+              ? '多智能体协同由 @nanmicoder/dsh-agent-teams 驱动；开放插槽 bot-team.catalog / bot-team.status-cards / bot-team.sections 支持第三方插件直接扩展场景模板与实时状态卡片。'
+              : 'Multi-agent collaboration powered by @nanmicoder/dsh-agent-teams with open slots (bot-team.catalog, bot-team.status-cards, bot-team.sections) for external plugins.'}
           </p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <button
@@ -131,27 +469,64 @@ export function BotTeamPanel({
               className="xw-chip-btn"
               onClick={onOpenAgentTeams}
             >
-              打开 AgentTeams 实时监控
+              {isZh ? '打开 AgentTeams 实时监控' : 'Open AgentTeams Monitor'}
             </button>
-            <div
-              data-xw-dbot-section="reserved"
-              style={{
-                padding: '10px 14px',
-                borderRadius: 10,
-                border: '1px dashed var(--xw-border-subtle, #E4E8F0)',
-                fontSize: 12,
-                color: 'var(--xw-text-secondary, #667085)',
-              }}
-            >
-              dsh-dbot（即将上线）· 长任务与群聊 Bot 托管
-            </div>
+            {onOpenMarket && (
+              <button
+                type="button"
+                className="xw-chip-btn"
+                onClick={onOpenMarket}
+              >
+                {isZh ? '打开插件市场' : 'Open Plugin Market'}
+              </button>
+            )}
           </div>
         </div>
+        <AgentTeamsCatalogSection
+          locale={locale}
+          registry={registry}
+          extraSlotCards={catalogSlot}
+          onLaunchTemplate={onLaunchScenario}
+          onOpenMarket={onOpenMarket}
+        />
         {statusCards && <div className="xw-bot-team-cards-grid">{statusCards}</div>}
         {sections}
       </div>
     </section>
   )
+}
+
+function ConnectedBotTeamPanel({
+  ctx,
+  registry,
+  onOpenAgentTeams,
+  onOpenMarket,
+  onLaunchScenario,
+  renderSlot,
+}: {
+  ctx: CordisClientContext
+  registry: AgentTeamScenarioCatalogRegistry
+  onOpenAgentTeams: () => void
+  onOpenMarket: () => void
+  onLaunchScenario: (template: AgentTeamScenarioTemplate, locale?: 'zh' | 'en') => void
+  renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode
+}): ReactElement {
+  const localeService = ctx.get<LocaleServiceLike>('locale')
+  const activeLocale = useSyncExternalStore(
+    (listener) => (localeService?.subscribe ? localeService.subscribe(listener) : () => undefined),
+    () => localeService?.getSnapshot?.()?.active ?? 'zh',
+    () => 'zh',
+  )
+  const resolvedLocale: 'zh' | 'en' = activeLocale.startsWith('zh') ? 'zh' : 'en'
+
+  return createElement(BotTeamPanel, {
+    locale: resolvedLocale,
+    registry,
+    onOpenAgentTeams,
+    onOpenMarket,
+    onLaunchScenario: (template) => onLaunchScenario(template, resolvedLocale),
+    renderSlot,
+  })
 }
 
 interface TerminalSidebar {
@@ -239,9 +614,36 @@ export function apply(ctx: CordisClientContext): void {
     }, 'xworkmate-ui-layout: polish styles')
   }
 
+  const catalogRegistry = createAgentTeamScenarioCatalogRegistry(CURATED_AGENT_TEAM_SCENARIOS)
+  if (typeof ctx.provide === 'function') {
+    ctx.provide('agentTeamsCatalog', catalogRegistry)
+  }
+
   const openAgentTeams = (): void => {
     const sidebarRight = ctx.get<{ openTab?: (kind: string) => void }>('sidebarRight')
     sidebarRight?.openTab?.('agent-teams')
+  }
+
+  const openMarket = (): void => {
+    ctx.layout.selectPanel('plugins')
+  }
+
+  const handleLaunchScenario = (template: AgentTeamScenarioTemplate, locale: 'zh' | 'en' = 'zh'): void => {
+    const uiWorkspace = ctx.get<UiWorkspaceServiceLike>('uiWorkspace')
+    const uiConversation = ctx.get<UiConversationServiceLike>('uiConversation')
+    dispatchAgentTeamScenarioLaunch(
+      template,
+      {
+        startSessionWithPrompt: uiWorkspace?.startSession
+          ? (prompt) => uiWorkspace.startSession?.(undefined, { prompt, whenDraftExists: 'replace' })
+          : undefined,
+        setComposerDraft: uiConversation?.setDraft
+          ? (prompt) => uiConversation.setDraft?.(prompt)
+          : undefined,
+        selectConversationPanel: () => ctx.layout.selectPanel(null),
+      },
+      locale,
+    )
   }
 
   ctx.slots.inject('main', () =>
@@ -250,12 +652,20 @@ export function apply(ctx: CordisClientContext): void {
         name: 'main',
         key: 'bot-team',
         children: {
+          'bot-team.catalog': { kind: 'list', scope: 'root' },
           'bot-team.status-cards': { kind: 'list', scope: 'root' },
           'bot-team.sections': { kind: 'list', scope: 'root' },
         },
       },
       ({ renderSlot }: { renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode }) =>
-        createElement(BotTeamPanel, { onOpenAgentTeams: openAgentTeams, renderSlot }),
+        createElement(ConnectedBotTeamPanel, {
+          ctx,
+          registry: catalogRegistry,
+          onOpenAgentTeams: openAgentTeams,
+          onOpenMarket: openMarket,
+          onLaunchScenario: handleLaunchScenario,
+          renderSlot,
+        }),
     ),
   )
 

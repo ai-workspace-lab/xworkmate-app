@@ -45,6 +45,33 @@ export type {
   PlatformInfo,
   XWorkmateNativeBridge,
 } from './native-bridge-client.js'
+export {
+  CUSTOM_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
+  AGENT_TEAM_SCENARIO_CATEGORIES,
+  CURATED_AGENT_TEAM_SCENARIOS,
+  filterAgentTeamScenarios,
+  mergeAgentTeamScenarios,
+  createAgentTeamScenarioCatalogRegistry,
+  parseCustomScenarioTemplates,
+  readCustomScenarioTemplates,
+  writeCustomScenarioTemplates,
+  dispatchAgentTeamScenarioLaunch,
+} from './agent-teams-catalog.js'
+export type {
+  AgentTeamScenarioCategory,
+  AgentTeamScenarioFilterCategory,
+  AgentTeamRoleSpec,
+  AgentTeamPluginRef,
+  AgentTeamScenarioTemplate,
+  AgentTeamScenarioCatalogRegistry,
+  AgentTeamScenarioLaunchHandlers,
+  AgentTeamScenarioLaunchOutcome,
+  AgentTeamScenarioFilter,
+  ScenarioCategoryMeta,
+  ParseCustomScenarioResult,
+} from './agent-teams-catalog.js'
+export { AgentTeamsCatalogSection } from './agent-teams-catalog-view.js'
+export type { AgentTeamsCatalogSectionProps } from './agent-teams-catalog-view.js'
 
 /** Host plugin body — browser shell presentation ships via exports["./client"]. */
 export function apply(): void {}

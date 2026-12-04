@@ -28,21 +28,31 @@ afterEach(() => {
 describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
   it('opens a bottom terminal using the composer slot’s session identity', () => {
     const openTab = vi.fn()
+    const selectPanel = vi.fn()
+    const startSession = vi.fn()
     const slots = new Set<string>()
     const registered: Record<string, unknown>[] = []
+    const provided = new Map<string, unknown>()
+    const registeredComponents = new Map<string, (props: Record<string, unknown>) => unknown>()
     const context: Parameters<typeof apply>[0] = {
       slots: {
         inject: (_name, mount) => mount(),
-        register: (options) => {
+        register: (options, component) => {
           slots.add(String(options.name))
           registered.push(options)
+          registeredComponents.set(`${String(options.name)}:${String(options.key ?? options.id ?? '')}`, component)
           return () => undefined
         },
       },
-      layout: { selectPanel: vi.fn() },
+      layout: { selectPanel },
+      provide: (name, value) => {
+        provided.set(name, value)
+        return () => provided.delete(name)
+      },
       get: <T,>(name: string) => ({
         betterSidebar: { getTab: () => ({}), isTabEnabled: () => true, openTab },
         webTerminals: {},
+        uiWorkspace: { startSession },
       } as Record<string, T>)[name],
       effect: () => undefined,
     }
@@ -52,6 +62,10 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
     expect(registered.some((opts) => opts.name === 'main' && opts.key === 'workbench')).toBe(false)
     expect(registered.some((opts) => opts.name === 'sidebar.panellist' && opts.id === 'workbench')).toBe(false)
     const botTeamMain = registered.find((opts) => opts.name === 'main' && opts.key === 'bot-team')
+    expect((botTeamMain?.children as Record<string, unknown>)?.['bot-team.catalog']).toEqual({
+      kind: 'list',
+      scope: 'root',
+    })
     expect((botTeamMain?.children as Record<string, unknown>)?.['bot-team.status-cards']).toEqual({
       kind: 'list',
       scope: 'root',
@@ -63,12 +77,73 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
     const renderedBotTeam = renderToStaticMarkup(
       createElement(BotTeamPanel, {
         onOpenAgentTeams: () => undefined,
+        onOpenMarket: () => undefined,
         renderSlot: (slotName) =>
           createElement('div', { 'data-slot': slotName }, `Slot:${slotName}`),
       }),
     )
+    expect(renderedBotTeam).toContain('data-slot="bot-team.catalog"')
     expect(renderedBotTeam).toContain('data-slot="bot-team.status-cards"')
     expect(renderedBotTeam).toContain('data-slot="bot-team.sections"')
+    expect(renderedBotTeam).toContain('data-xw-scenario-catalog="true"')
+    expect(renderedBotTeam.match(/data-xw-scenario-card=/g)).toHaveLength(6)
+    expect(renderedBotTeam).not.toContain('data-xw-dbot-section="reserved"')
+
+    const botTeamFactory = registeredComponents.get('main:bot-team')
+    expect(botTeamFactory).toBeDefined()
+    const botTeamElement = botTeamFactory?.({
+      renderSlot: () => null,
+    }) as { props?: { onLaunchScenario?: (tpl: { id: string; promptZh: string; promptEn: string }) => void; onOpenMarket?: () => void } }
+    botTeamElement?.props?.onLaunchScenario?.({
+      id: 'sre-closed-loop',
+      promptZh: 'Launch SRE Loop',
+      promptEn: 'Launch SRE Loop',
+    })
+    expect(startSession).toHaveBeenCalledWith(undefined, {
+      prompt: 'Launch SRE Loop',
+      whenDraftExists: 'replace',
+    })
+    expect(selectPanel).toHaveBeenCalledWith(null)
+
+    botTeamElement?.props?.onOpenMarket?.()
+    expect(selectPanel).toHaveBeenCalledWith('plugins')
+
+    const catalogRegistry = provided.get('agentTeamsCatalog') as {
+      register: (tpl: unknown, ownerPluginId?: string) => () => void
+    }
+    expect(catalogRegistry).toBeDefined()
+    const disposePluginTemplate = catalogRegistry.register(
+      {
+        id: 'plugin-provided-template',
+        category: 'engineering',
+        badgeZh: '扩展',
+        badgeEn: 'Plugin',
+        titleZh: '插件注入的扩展场景',
+        titleEn: 'Plugin Injected Scenario',
+        summaryZh: '验证运行时扩展',
+        summaryEn: 'Verify runtime extension',
+        deliverableZh: '扩展产物',
+        deliverableEn: 'Extension Artifact',
+        hasHumanGate: false,
+        roles: [{ id: 'worker', labelZh: 'Worker', labelEn: 'Worker' }],
+        recommendedPlugins: [{ id: '@nanmicoder/dsh-agent-teams', label: 'AgentTeams', required: true }],
+        promptZh: '运行插件注入的 AgentTeams 模板',
+        promptEn: 'Run plugin-injected AgentTeams template',
+      },
+      '@community/dsh-ext',
+    )
+    const renderedWithProvidedPlugin = renderToStaticMarkup(
+      createElement(BotTeamPanel, {
+        onOpenAgentTeams: () => undefined,
+        onOpenMarket: () => undefined,
+        registry: catalogRegistry as Parameters<typeof BotTeamPanel>[0]['registry'],
+      }),
+    )
+    expect(renderedWithProvidedPlugin.match(/data-xw-scenario-card=/g)).toHaveLength(7)
+    expect(renderedWithProvidedPlugin).toContain('插件注入的扩展场景')
+    expect(renderedWithProvidedPlugin).toContain('data-xw-scenario-plugin-source="@community/dsh-ext"')
+    disposePluginTemplate()
+
     const button = SessionTerminalButton({ ctx: context, sessionId: 'current-session' })!.props.children
     button.props.onClick()
     expect(openTab).toHaveBeenCalledWith({ type: 'terminal-bottom', target: 'bottom' }, { sessionId: 'current-session' })
