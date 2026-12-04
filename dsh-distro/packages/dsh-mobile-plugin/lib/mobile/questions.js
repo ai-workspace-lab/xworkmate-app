@@ -1,0 +1,458 @@
+// 2026-12-01：换代/卸载时把挂起提问按 ASK_ABORTED 取消，别让宿主误判成 provider 故障。
+'use strict';
+
+/**
+ * 手机端提问桥（DSH 0.2.x）：`ask_user_question` 与「计划评审」。
+ *
+ * 0.2.x 删掉了 apiProxy，提问只剩一个进程内 waterfall 钩子 `user-questions/request`，帧级
+ * rpcId 随之消失，手机既收不到卡片、也没有能回传的 id。这里按新形状补起来，App 契约不变：
+ * prepend 钩子、自己铸 rpcId 推卡、`/question/respond` 找到挂起项把回答交回钩子。
+ *
+ * 钩子必须 prepend：宿主的转发器在桌面窗口开着时会一直等桌面回答、不调用 `next()`。下游
+ * 总是拿到请求，桌面那张卡与手机那张同时存在，谁先答用谁的，落定后广播 `question/resolved`。
+ *
+ * 「计划评审」不走另一条通道：`exit_plan_mode` 就是拿 `ctx.userQuestions.ask()` 问的
+ * （`intent.kind='plan-review'`，detail 是计划正文），这道桥同时修好它。
+ */
+
+const { randomUUID } = require('node:crypto');
+const { sendJson, readJsonBody } = require('../shared/http-util');
+const { cancelForwardedRequests } = require('./host-bridge/transport.js');
+const { anyApprover } = require('./permissions.js');
+const { credentialsEntry } = require('../shared/credentials-entry.js');
+
+/**
+ * 这台电脑上还有没有能答提问的设备（approve 位）。只读档设备收到的提问卡点了必然 403，所以
+ * 一台能答的都没有时桥不建卡也不推送。读凭据出错时按「有」处理，见 permissions.anyApprover。
+ */
+function canShowCards() {
+  try {
+    return anyApprover(credentialsEntry());
+  } catch {
+    return true;
+  }
+}
+
+/** sessionId → Set<sink>：正在看这个会话的手机连接（每条 SSE 一个 sink）。 */
+const watchers = new Map();
+/** rpcId → entry：回答时按它定位。 */
+const entries = new Map();
+/** sessionId → entry[]（保序）：接入时补发、摘要里数待处理。 */
+const bySession = new Map();
+/**
+ * 推送出口（`mobile/push-notify.js` 的 `notifyInteraction`）。由装配层经
+ * `installQuestionBridge(ctx, pushNotify)` 或 `setPushNotifier` 注入；没注入就不推。
+ * 装入时机可能早于 sidecar 就绪，注入的是个晚绑定壳，所以这里只存不判空。
+ */
+let pushNotifier = null;
+function setPushNotifier(fn) {
+  pushNotifier = typeof fn === 'function' ? fn : null;
+}
+
+function watcherCount(sessionId) {
+  const set = watchers.get(sessionId);
+  return set ? set.size : 0;
+}
+
+function openEntries(sessionId) {
+  const list = bySession.get(sessionId);
+  return list ? list.filter((entry) => !entry.settled) : [];
+}
+
+/**
+ * 卡片的 `intent`：只带「这是什么」的 kind 与批准按钮的标签。
+ *
+ * `dsh-plan-mode` 的 `exit_plan_mode` 也是走 `ctx.userQuestions.ask()` 提问的，问题带
+ * `intent:{kind:'plan-review', approve:'允许执行', callId}`。手机要靠 kind 把它渲染成
+ * 「计划待审」接管卡而不是一张普通选择题；callId 是宿主的内部句柄，**不许**跟着外泄。
+ * 没有 intent（或 kind 不合法）时返回 undefined，调用方据此不往卡里塞空对象。
+ */
+function intentOf(question) {
+  const intent = question && question.intent;
+  if (!intent || typeof intent !== 'object' || Array.isArray(intent)) return undefined;
+  const kind = typeof intent.kind === 'string' ? intent.kind.trim() : '';
+  if (!kind) return undefined;
+  const approve = typeof intent.approve === 'string' ? intent.approve.trim() : '';
+  return { kind, ...(approve ? { approve } : {}) };
+}
+
+/**
+ * 卡片帧。形状严格照 App `streamFrame.ts` 认的那一种：**帧级 rpcId** + 顶层
+ * `sessionId` + `questions`（每题至少 `id` 与 `question` 两个字符串）。
+ * 只转发 App 认识的字段；`intent` 只留 kind 与 approve，宿主的其它内部键
+ * （如 `intent` 里的 callId）不外泄。
+ */
+function cardFrame(entry) {
+  return {
+    type: 'question/requested',
+    sessionId: entry.sessionId,
+    rpcId: entry.rpcId,
+    questions: entry.questions.map((question) => {
+      const intent = intentOf(question);
+      return {
+        id: question.id,
+        question: question.question,
+        ...(question.header ? { header: question.header } : {}),
+        ...(question.detail ? { detail: question.detail } : {}),
+        ...(question.options ? { options: question.options } : {}),
+        ...(question.multiSelect ? { multiSelect: question.multiSelect } : {}),
+        ...(intent ? { intent } : {}),
+      };
+    }),
+  };
+}
+
+/**
+ * 结算帧。App 按 `questionRpcId` 比对后清掉面板（`streamFrame.ts` 的
+ * `question/resolved` 分支），所以这里必须带上本桥铸的那个 rpcId。
+ */
+function resolvedFrame(entry) {
+  return { type: 'question/resolved', sessionId: entry.sessionId, questionRpcId: entry.rpcId };
+}
+
+function broadcast(sessionId, frame) {
+  const set = watchers.get(sessionId);
+  if (!set) return;
+  for (const sink of set) {
+    // 单条连接写失败（客户端正好走了）不影响别的手机拿到这张卡。
+    try { sink(frame); } catch { /* ignore */ }
+  }
+}
+
+function pushCard(entry) {
+  if (entry.settled) return;
+  // 没有能答提问的设备时不建卡也不推送（点下去必然 403），见 `canShowCards`。
+  if (!canShowCards()) return;
+  if (watcherCount(entry.sessionId) > 0) broadcast(entry.sessionId, cardFrame(entry));
+  // 没人看也要推：手机在后台 / 被杀时这张卡到不了，只能靠系统通知把人叫回来。
+  // 只推「已绑上钩子 = 答得动」的卡，避免用户点进来是一条必然 409 的死卡。
+  if (entry.bound && pushNotifier) {
+    try { pushNotifier(entry.sessionId, cardFrame(entry)); } catch { /* 推送失败不影响建卡 */ }
+  }
+}
+
+function entryFor(sessionId, request) {
+  const entry = {
+    // rpcId 是本桥自己铸的：0.2.x 的宿主不再提供任何可作答的帧级 id，而 App 只认带 rpcId 的帧。
+    rpcId: `m-${randomUUID()}`,
+    sessionId,
+    callId: request && request.wait && typeof request.wait.callId === 'string' ? request.wait.callId : undefined,
+    questions: Array.isArray(request && request.questions) ? request.questions : [],
+    bound: false,
+    settled: false,
+    signalReason: null,
+    wait: null,
+    release: null,
+  };
+  entry.wait = new Promise((resolve) => { entry.release = resolve; });
+  entries.set(entry.rpcId, entry);
+  let list = bySession.get(sessionId);
+  if (!list) { list = []; bySession.set(sessionId, list); }
+  list.push(entry);
+  return entry;
+}
+
+/**
+ * 结算一条挂起项：撤下挂起项、让手机收卡、唤醒等待中的钩子。
+ * `answers` 有值 = 手机给了答案；null = 手机这条路没结论（被取消 / 别人先答了）。
+ */
+function settle(entry, answers) {
+  if (entry.settled) return false;
+  entry.settled = true;
+  entries.delete(entry.rpcId);
+  const list = bySession.get(entry.sessionId);
+  if (list) {
+    const index = list.indexOf(entry);
+    if (index >= 0) list.splice(index, 1);
+    if (list.length === 0) bySession.delete(entry.sessionId);
+  }
+  entry.release({ answers });
+  broadcast(entry.sessionId, resolvedFrame(entry));
+  return true;
+}
+
+/**
+ * 手机接上/离开某条会话流。接入时补发仍然可作答的卡；断开只摘掉这一个 sink —— 挂起项本身
+ * 继续等（用户可能马上就回来），由宿主的 signal 中止或别人答掉来收尾。
+ */
+function attachSession(sessionId, sink) {
+  let set = watchers.get(sessionId);
+  if (!set) { set = new Set(); watchers.set(sessionId, set); }
+  set.add(sink);
+  if (canShowCards()) {
+    for (const entry of openEntries(sessionId)) {
+      if (entry.bound) { try { sink(cardFrame(entry)); } catch { /* ignore */ } }
+    }
+  }
+  return () => {
+    set.delete(sink);
+    if (set.size === 0) watchers.delete(sessionId);
+  };
+}
+
+/**
+ * 这条会话此刻挂着的提问卡（形状与推送帧一字不差），没有就 undefined。
+ *
+ * 给 `/monitor` 用：手机回前台时可以**先问原生要这张卡**，不必等流重新接上。挂起项本来
+ * 只在进程内、推送只有「接入补发」那一次，回前台那条重连一旦落空卡就缺到下次重进对话；
+ * 让后台轮询顺手把卡的内容带回去，这条缺口才补得上。
+ */
+function pendingCardOf(sessionId) {
+  if (!canShowCards()) return undefined;
+  for (const entry of openEntries(sessionId)) {
+    if (entry.bound) return cardFrame(entry);
+  }
+  return undefined;
+}
+
+/** 会话摘要里的待处理标记（0.2.x 的宿主不会再下发这个字段，见 sessions.js 的用法）。 */
+function pendingKind(sessionId) {
+  const open = openEntries(sessionId);
+  if (open.length === 0) return undefined;
+  const planReview = open.some((entry) => entry.questions.some((question) => {
+    const intent = question && question.intent;
+    return intent && typeof intent === 'object' && intent.kind === 'plan-review';
+  }));
+  return planReview ? 'plan-review' : 'question';
+}
+
+/** 测试用：清空全部进程内状态（真实运行时由插件卸载时的 disposer 收尾）。 */
+function resetForTest() {
+  watchers.clear();
+  entries.clear();
+  bySession.clear();
+  pushNotifier = null;
+}
+
+function sessionIdOf(session) {
+  if (!session || typeof session !== 'object') return null;
+  if (typeof session.id === 'string' && session.id) return session.id;
+  const header = session.header;
+  return header && typeof header.id === 'string' && header.id ? header.id : null;
+}
+
+function sessionIdOfRequest(request) {
+  const agent = request && request.agent;
+  const session = agent && agent.session;
+  return sessionIdOf(session);
+}
+
+/** 把回答批次校验成宿主 `AskUserQuestionAnswer` 的形状：每题恰好一条、标题合法。 */
+function normalizeAnswers(questions, answers) {
+  if (!Array.isArray(answers) || answers.length !== questions.length) return null;
+  const byId = new Map();
+  for (const answer of answers) {
+    if (!answer || typeof answer.id !== 'string' || byId.has(answer.id)) return null;
+    if (!Array.isArray(answer.selected) || !answer.selected.every((label) => typeof label === 'string')) return null;
+    if (answer.custom !== undefined && typeof answer.custom !== 'string') return null;
+    byId.set(answer.id, {
+      id: answer.id,
+      selected: [...answer.selected],
+      ...(answer.custom === undefined ? {} : { custom: answer.custom }),
+    });
+  }
+  if (!questions.every((question) => byId.has(question.id))) return null;
+  return questions.map((question) => byId.get(question.id));
+}
+
+/** 绑上钩子请求：从此这条挂起项「答得动」，并接上宿主的取消信号。 */
+function bindRequest(entry, request) {
+  entry.bound = true;
+  // 留一个身份引用：手机答完之后要按它找回宿主转发给桌面窗口的那一发（见 cancelForwardedCards）。
+  entry.requestRef = request;
+  pushCard(entry);
+  const signal = request.signal;
+  if (!signal || typeof signal.addEventListener !== 'function') return;
+  const onAbort = () => {
+    entry.signalReason = signal.reason;
+    settle(entry, null);
+  };
+  if (signal.aborted) onAbort();
+  else signal.addEventListener('abort', onAbort, { once: true });
+  const release = entry.release;
+  entry.release = (result) => {
+    signal.removeEventListener('abort', onAbort);
+    release(result);
+  };
+}
+
+/** 宿主「这一趟没有任何答案方」的失败码（`dsh-user-questions` 的 `noAnswerer`）。 */
+function noAnswerer(error) {
+  return Boolean(error) && typeof error === 'object' && error.code === 'NO_PROVIDER';
+}
+
+/**
+ * 换代 / 卸载时取消挂起提问的原因。
+ *
+ * 形状照 `dsh-user-questions` 的 `UserQuestionError` 来：宿主的 `restoreUserQuestionError` 认
+ * `name === 'UserQuestionError'` + 字符串 `code`，据此重建真错误并按 code 分派。用
+ * `ASK_ABORTED`（宿主自己中止提问时用的同一个码）而不是一个它不认识的码——否则会被工具层
+ * 当成「答案方故障」包成 PROVIDER_ERROR，模型读成「提问不算数、自己往下走」。
+ *
+ * message 写明是插件换代导致的取消，排在宿主的通用措辞前面，日志和工具结果里都能一眼分清
+ * 是「换代收走了这条提问」而不是人点了跳过或 provider 真坏了。
+ */
+function bridgeReloadCancelled() {
+  return Object.assign(
+    new Error('插件更新换代/卸载，取消了这条仍在等待回答的提问'),
+    { name: 'UserQuestionError', code: 'ASK_ABORTED' },
+  );
+}
+
+/**
+ * 挂起这条请求直到有人回答：桌面的转发与手机的卡**同时进行**，谁先答就用谁的答案。
+ *
+ * 桌面先答：下游给出答案，结算挂起项（手机那张卡由结算帧收掉）。
+ * 手机先答：把手机的回答交回钩子，桌面那张卡由 `cancelForwardedCards` 主动收掉 —— 宿主
+ * 只在「限时提问」里给这条转发做了收尾，本桥跑的这版宿主是阻塞式提问，没人替桌面窗口
+ * 撤回那一发，卡会一直悬着直到人手动点。那一发被撤时 `downstream` 会再落一次；上面的
+ * race 已经挂着它的处理函数，迟到的那次不会冒成未处理异常，`settle` 本身也是幂等的。
+ *
+ * `NO_PROVIDER`（桌面没开 / 桌面把请求 delegate 回来）**任何情况下都不是结论**，也跟
+ * 「手机此刻有没有在看这条会话」无关：手机这条路本来就是「人离开了再看」，通知与侧栏的
+ * 待处理标记就是把人带回来的那两根线。此前只在「有观众」时才据此继续等，于是手机停在
+ * 别的会话 / 在后台时，一条本来还能答的提问当场被判成没人能答，模型当作被跳过继续跑 ——
+ * 用户看到的就是「点通知进来，问题已经自己跳过了」。
+ *
+ * 收尾只有两条：手机作答（`entry.wait`），或者宿主的取消信号（停止这一轮 / 轮次被中止，
+ * 见 `bindRequest` 的 onAbort）。一直没人答也没有取消时，这条提问就停在原地等人回来。
+ */
+function holdForPhone(entry, next) {
+  const downstream = Promise.resolve().then(() => next()).then(
+    (answer) => { settle(entry, null); return answer; },
+    (error) => {
+      if (noAnswerer(error)) return new Promise(() => {});
+      settle(entry, null);
+      throw error;
+    },
+  );
+  const fromPhone = entry.wait.then((result) => {
+    if (result.answers) return { answers: result.answers };
+    // 手机这条路没给出答案（被取消）：按宿主的 abort 语义把原因抛回去，
+    // 别假装成了一个空回答。
+    const reason = entry.signalReason;
+    throw reason instanceof Error ? reason : new Error('ask_user_question aborted');
+  });
+  return Promise.race([fromPhone, downstream]);
+}
+
+/**
+ * 收掉桌面那张卡：把宿主已经发给桌面窗口、还挂着的那一发转发撤掉。
+ *
+ * 桌面那张卡不是本桥画的：宿主把提问转发给桌面窗口之后，窗口自己按那一发长出一张卡，
+ * 只有三种情况会让它消失 —— 桌面自己答、这一轮被取消、宿主主动撤回那一发。「两边同时
+ * 出卡」靠的就是转发，而宿主只在「限时提问」路径上做了落定后的撤回；这版宿主的
+ * `ask_user_question` 跑的是阻塞式，手机先答之后没人去收，卡就一直悬着。
+ *
+ * 认哪一发、怎么撤都由传输层做（网关按请求对象本身登记这些挂起的转发）：这里只把「这一问
+ * 的请求对象」交出去。认不到（老宿主没这道网关）就什么都不做 —— 「桌面没卡可收」本来就是对的。
+ */
+function cancelForwardedCards(ctx, entry) {
+  if (!entry.requestRef) return;
+  cancelForwardedRequests(ctx, entry.requestRef, new Error('手机已经回答了这条提问'));
+}
+
+function onQuestionRequest(request, next) {
+  const sessionId = sessionIdOfRequest(request);
+  if (!sessionId) return next();
+  const entry = entryFor(sessionId, request);
+  bindRequest(entry, request);
+  // 旁路转发：桌面和手机同时出卡。少转这一下，手机看着的时候桌面从源头就没有卡 ——
+  // 而桌面那张卡只由「被转发的请求」长出来，之后切过去也补不回来。
+  return holdForPhone(entry, next);
+}
+
+/** 装上提问桥（只在 0.2.x 那一侧装，理由与审批桥相同）。 */
+function installQuestionBridge(ctx, pushNotify) {
+  if (pushNotify !== undefined) setPushNotifier(pushNotify);
+  const dispose = ctx.on('user-questions/request', onQuestionRequest, { prepend: true, global: true });
+  return () => {
+    dispose();
+    // 换代/卸载会跑这个清理。挂起提问按宿主的取消码收尾（见 bridgeReloadCancelled），
+    // 别再走裸的 `ask_user_question aborted` —— 那会被宿主当成 provider 故障，模型于是
+    // 把「提问被换代取消」读成「不算授权、自己往下走」。settle 会广播 question/resolved
+    // 收掉手机那张卡，取消原因经 entry.signalReason 交给 holdForPhone 抛回钩子。
+    for (const entry of [...entries.values()]) {
+      if (!entry.signalReason) entry.signalReason = bridgeReloadCancelled();
+      settle(entry, null);
+    }
+  };
+}
+
+/**
+ * POST /api/mobile/v1/question/respond —— `{rpcId, sessionId, answer:{answers}}`。
+ *
+ * 先查本桥的挂起项；查不到就交回 `ctx.apiProxy.respond`（0.1.x 真 apiProxy 的归宿；0.2.x
+ * 兼容桥会回 `host-unsupported`，落到下面那条 409）。
+ *
+ * respond 在两条通道上的返回形态不一样：0.1.x 是 `Promise<{accepted}>`，0.2.x 兼容桥是同步
+ * 对象。同步对象上没有 `.catch`，直接链 Promise 会抛 TypeError 被路由守卫兜成 500，而不是
+ * 409，手机只看到「提交失败」的原始异常。
+ */
+async function handleQuestionRespond(ctx, req, res) {
+  const body = await readJsonBody(req);
+  if (!body || typeof body.rpcId !== 'string' || !body.rpcId || typeof body.sessionId !== 'string' || !body.sessionId) {
+    return sendJson(res, 400, { ok: false, error: { code: 'bad-request', message: '需要 { rpcId, sessionId, answer }' } });
+  }
+  const entry = entries.get(body.rpcId);
+  if (entry && !entry.settled && entry.bound && entry.sessionId === body.sessionId) {
+    const answers = normalizeAnswers(entry.questions, body.answer && body.answer.answers);
+    if (!answers) {
+      return sendJson(res, 400, { ok: false, error: { code: 'bad-request', message: 'answer.answers 必须每题恰好一条、含合法 selected' } });
+    }
+    settle(entry, answers);
+    cancelForwardedCards(ctx, entry);
+    return sendJson(res, 200, { ok: true, accepted: true });
+  }
+  const receipt = await respondViaLegacyProxy(ctx, {
+    type: 'client-response',
+    rpcId: body.rpcId,
+    result: { ok: true, value: { sessionId: body.sessionId, answer: { answers: (body.answer && body.answer.answers) || [] } } },
+  });
+  if (!receipt || receipt.accepted !== true) {
+    // 本桥不认识这个 rpcId，旧通道也不认：这条提问在**我们这一侧**已经死了
+    // （挂起项只活在进程内，插件重载 / 宿主重启就没了）。
+    //
+    // 这里**故意不推 question/resolved 收卡**：手机端要靠这张卡把「为什么没答成」
+    // 显示出来（`UserQuestionDock` 的 error 行），卡一收掉就跟着卸载，那句话没地方落。
+    // 留着卡也没有副作用：这条 rpcId 在本桥表里根本不存在，再点一次同样回 409、刷新
+    // 同一句说明。真正该收卡的是「别人已经答掉了」，那条路在 settle 里。
+    return sendJson(res, 409, {
+      ok: false,
+      error: {
+        code: 'not-pending',
+        message: '这条提问已经不在等待回答（插件重载或宿主重启后挂起的提问会失效），请回桌面端作答。',
+      },
+    });
+  }
+  sendJson(res, 200, { ok: true, accepted: true });
+}
+
+/**
+ * 把回答交回旧通道的 `ctx.apiProxy.respond`，Promise 与同步对象两种返回都收。
+ *
+ * 0.1.x 是 Promise，0.2.x 兼容桥是同步的 `{result:{ok:false,...}}`；同步对象上没有 `.catch`，
+ * 不能链 Promise。抛错与「通道说没有」一律折算成 null，调用方据此如实回 409。
+ */
+async function respondViaLegacyProxy(ctx, message) {
+  const proxy = ctx && ctx.apiProxy;
+  if (!proxy || typeof proxy.respond !== 'function') return null;
+  try {
+    const reply = proxy.respond(message);
+    // 同步对象与 Promise 都要：先 await（对普通对象是恒等），拿到的仍可能是信封。
+    const settled = await reply;
+    return settled && typeof settled === 'object' ? settled : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = {
+  installQuestionBridge,
+  handleQuestionRespond,
+  attachSession,
+  pendingKind,
+  pendingCardOf,
+  setPushNotifier,
+  resetForTest,
+};

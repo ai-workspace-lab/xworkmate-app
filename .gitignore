@@ -84,4 +84,5 @@ flutter_analyze_output.txt
 # DSH workspace dependencies and generated plugin bundles
 node_modules/
 /dsh-distro/packages/*/lib/
+!/dsh-distro/packages/dsh-mobile-plugin/lib/
 /dsh-distro/packages/*/coverage/
