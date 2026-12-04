@@ -10,7 +10,7 @@
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" --if-present run build",
     "typecheck": "pnpm --filter \"./packages/*\" --if-present run typecheck",
-    "test": "pnpm --filter \"./packages/*\" --if-present run test",
+    "test": "pnpm --filter \"./packages/*\" --if-present run test && node --test scripts/host.test.mjs",
     "verify:distro": "node scripts/verify-distro.mjs"
   },
   "devDependencies": {
