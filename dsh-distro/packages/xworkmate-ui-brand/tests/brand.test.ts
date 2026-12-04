@@ -44,22 +44,35 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     }
   })
 
-  it('mounts all three brand slots even when the theme rejects overrides', () => {
+  it('mounts brand and theme studio slots even when ctx.theme rejects overrides', () => {
     const registered: string[] = []
+    const provided = new Map<string, unknown>()
     apply({
       slots: {
         inject: (_name, factory) => factory(),
         register: ({ name }) => {
-          registered.push(name)
+          registered.push(String(name))
           return () => {}
         },
       },
       theme: { overrideTokens: () => { throw new Error('Rejected token') } },
+      provide: (name, val) => {
+        provided.set(name, val)
+        return () => provided.delete(name)
+      },
       effect: (mount) => { mount() },
     })
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES)).not.toHaveLength(0)
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES).every((key) => key.startsWith('--dsw-'))).toBe(true)
-    expect(registered).toEqual(['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark'])
+    expect(registered).toEqual([
+      'sidebar.brand.mark',
+      'sidebar.brand.name',
+      'conversation.hero.brand.mark',
+      'settings.section.icon',
+      'settings.section',
+      'settings.general.item',
+    ])
+    expect(provided.get('xworkmateThemes')).toBeDefined()
   })
 
   it('builds CSS stylesheet containing both light and dark token blocks', () => {
