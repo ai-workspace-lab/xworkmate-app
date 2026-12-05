@@ -47,8 +47,8 @@ description: >-
 7. `@ai-workspace-lab/dsh-xconnect-one@0.1.0`（XConnect-One 零信任组网远程连接）
 8. `@ai-workspace-lab/dsh-mobile-plugin@0.5.160`（本地目录名 `dsh-mobile-plugin`：**不要从 npm 装同名上游 WNLUO AI-HUB 版**；该版保留面板 UI，后端已替换为 XConnect Gateway `https://bridge.svc.plus/acp/rpc`）
 9. `@ai-workspace-lab/xworkmate-ui-brand@1.2.0`（XWorkmate 品牌 Logo、亮/暗色 `--dsw-*` 主题 Token、设置 → 关于页与 27 个引用组件的上游声明及 SPDX 协议）
-10. `@ai-workspace-lab/xworkmate-ui-layout@1.2.0`（左侧导航与 `Bot 团队` 场景目录、JSON 导入/导出、`/deja` 历史记忆总结模板、固定到首页、选择场景自动附加到任务会话、会话底部终端快捷按钮）
-11. `@ai-workspace-lab/xworkmate-ui-home@1.2.0`（首页动态 4 场景卡片、原地替换/编辑自定义/导入导出/恢复默认、历史记忆总结模板、输入框上方「已附加场景」状态条）
+10. `@ai-workspace-lab/xworkmate-ui-layout@1.2.0`（左侧导航与 `Bot 团队` 场景目录、JSON 导入/导出、`/deja` 历史记忆总结模板、固定到首页、选择场景自动附加到任务会话，以及通过原生 `conversation.input.left` 插槽挂载在输入框左下工具栏「工作区内修改」右侧的「会话终端」快捷按钮，窄容器自动折叠为图标）
+11. `@ai-workspace-lab/xworkmate-ui-home@1.2.0`（挂载在输入框底部的可折叠、支持轮播的「✦ 灵感参考」模式面板：串联首页动态 4 槽位快捷卡与 `Bot 团队` 场景目录分页轮播，内置自动轮播/悬停暂停/分组标签/左右翻页/分页圆点与折叠状态持久化、原地替换/编辑自定义/导入导出/恢复默认与历史记忆总结模板抽屉，并在输入框上方按需显示「已附加场景」状态条 `AttachedScenarioBar`）
 
 ---
 
@@ -101,6 +101,11 @@ description: >-
 - **账号与网桥**：`deepseek-account` 与 `ui-settings-account` 被禁用，由 `dsh-svcplus-account`（`https://accounts.svc.plus`）与 `dsh-bridge-connector`（`/acp/rpc`，`autoConnect: false`）接管；未登录或缺失 `BRIDGE_AUTH_TOKEN` 时视为断开，不做静默回退。
 - **浏览器自动化互斥**：`dsh-browser-use-bundle` 默认启用 Playwright MCP（`headless: true`），禁用 Chrome DevTools MCP（两者互斥，同一时刻只开一个）。
 - **组网与移动控制台**：`dsh-xconnect-one` 默认启用（`controllerUrl: https://accounts.svc.plus`）；`dsh-mobile-plugin` 停用旧 AI-HUB / ZeroNews / Tailcat / Cloudflare 兜底，统一走 `https://bridge.svc.plus/acp/rpc`。
+- **输入框工具栏与灵感参考布局**：
+  - 输入框上方 `conversation.input.dock` 仅在已附加场景时渲染 `AttachedScenarioBar`，保持首屏与对话上方空间干净；
+  - 输入框下方通过 `conversation.hero.frame` 在 `[data-composer-dock]` / `[data-composer-card]` 正下方挂载 `.xw-inspiration-host`（「✦ 灵感参考」面板），首屏 Hero 默认展开并持久化折叠偏好（`xworkmate.home.inspiration.collapsed.v1`），进入对话态后默认自动收起为单行提示栏并支持随时手动展开；开启每 7 秒自动轮播并在悬停、聚焦、展开管理抽屉或开启减弱动态效果时自动暂停；
+  - `SessionTerminalButton` 经由 DSH 原生 `conversation.input.left` 插槽（`id: xworkmate-session-terminal`, `order: -10`）直接嵌入工具栏左侧、`工作区内修改`（`conversation.input.permission`）按钮右侧，视觉对齐相邻芯片（`28px` 高度、`<= 460px` 自动仅保留图标）。
+- **本地打包桌面端运行时同步（macOS）**：若测试对象为本地打包安装的 `/Applications/XWorkmate.app`，其运行时 `$DSH_HOME/profiles/xworkmate-distro/node_modules/@ai-workspace-lab/*` 会软链指向 `/Applications/XWorkmate.app/Contents/Resources/dsh-runtime/packages/*`；更新工作区插件源码并执行 `pnpm --dir dsh-distro run build` 后，需运行 `node scripts/bundle-dsh-runtime.mjs --bundle-node` 将 `build/dsh-runtime` 同步回 `Contents/Resources/dsh-runtime`，重签名（`codesign --force --sign -`）并重启应用方可实时生效。
 
 ---
 
@@ -110,10 +115,11 @@ description: >-
 
 1. **配置树校验**：运行 `dsh --dump-config` 退出码为 `0`，无不兼容告警、无 skipped bundle、无 `/sidebar/api` 路由重复报错。
 2. **设置页检查**：设置侧栏同时存在 `Connectors`、`NVIDIA NIM`、`关于 / About`（“关于”页能完整列出全部 27 个引用组件、上游声明与 MIT / Apache-2.0 协议，支持分类筛选与搜索）。
-3. **首页与场景目录联动检查**：
-   - 首屏保持 2×2 四卡片布局，展开微工具条可对 4 个槽位执行「替换」「编辑自定义」「导入/导出 JSON」「恢复默认」；
-   - 点击「✦ 历史记忆总结模板」可本地提炼新模板或发起 `/deja` 会话总结；
-   - 在首页或 `Bot 团队` 目录选择场景后，能自动将场景附加到任务会话输入框，并在输入框上方显示「已附加场景」状态条（支持重新填入与解除）；
-   - 在 `Bot 团队` 目录卡片点击「固定到首页」可实时同步到首页槽位。
+3. **首页与场景目录灵感模式检查**：
+   - 输入框上方默认不堆积卡片，仅在附加场景后于上方显示「已附加场景」状态条（支持重新填入与解除）；
+   - 输入框下方显示可折叠的 **「✦ 灵感参考」** 面板：首屏 Hero 默认展开且记住折叠切换偏好，进入对话后默认收起为单行「✦ 灵感参考 · 展开」并可随时点击展开；
+   - 展开后可切换到不同分组标签（`首页快捷`、`场景目录 1 / 2` 等），支持点击 `‹ / ›`、底部分页圆点、键盘左右方向键切换卡片，以及悬停暂停 / 开关自动轮播；
+   - 默认 4 张首页卡点击分别直达真实功能：`dsh-chat-import` 打开右侧导入会话标签、`/deja` 向当前任务会话填入 `/deja `、`AgentTeams` 切换至 `Bot 团队` 目录面板、`ai-desktop.svc.plus` 拉起远程桌面地址；
+   - 底部管理微工具条可正常展开「替换 / 自定义场景」「✦ 历史记忆总结模板」「导入 / 导出」「恢复默认」，且在 `Bot 团队` 目录卡片点击「固定到首页」可实时同步到第 1 组「首页快捷」槽位。
 4. **移动控制面检查**：`dsh-mobile-plugin` 控制台展示 `XConnect Gateway` 与 `Xconnect-one` 状态，不包含 `ai-hub.wnluo.com` 或 `ZeroNews`。
-5. **侧栏与底部终端检查**：右侧栏由 `dsh-better-sidebar` 接管，对话输入框下方显示「会话终端」快捷按钮。
+5. **侧栏与会话终端按钮检查**：右侧栏由 `dsh-better-sidebar` 接管；「会话终端」快捷按钮直接位于输入框左下工具栏 `conversation.input.left` 中 **「工作区内修改」右侧**，高度与圆角和相邻权限选择器一致（窄容器下自动折叠文字仅保留终端图标），点击后携带当前 `sessionId` 打开底部 `terminal-bottom` 终端面板。
