@@ -560,10 +560,60 @@ class DshRuntimeSupervisor extends ChangeNotifier {
     await _startDesktopHost(epoch: epoch, restartCount: 0);
   }
 
+  /// Whether this supervisor is operating in mobile remote-endpoint mode.
+  bool get isMobileMode => _config.effectiveIsMobile;
+
   /// Retries startup from an error or disconnected state.
   Future<void> retry() async {
     await stop();
     await start();
+  }
+
+  /// Connects mobile mode to an explicit, strict `https://` Xconnect-one host.
+  void connectMobileEndpoint(Uri endpointUri) {
+    if (_disposed || !_config.effectiveIsMobile) {
+      return;
+    }
+    if (endpointUri.scheme.toLowerCase() != 'https' ||
+        endpointUri.host.isEmpty ||
+        endpointUri.userInfo.isNotEmpty) {
+      _updateState(
+        _state.copyWith(
+          phase: DshRuntimePhase.error,
+          clearEndpointUri: true,
+          clearLaunchToken: true,
+          clearPid: true,
+          errorMessage:
+              'Invalid remote endpoint: mobile mode requires an https:// URL without embedded credentials.',
+        ),
+      );
+      return;
+    }
+    _updateState(
+      _state.copyWith(
+        phase: DshRuntimePhase.ready,
+        endpointUri: endpointUri,
+        clearLaunchToken: true,
+        clearErrorMessage: true,
+        clearPid: true,
+      ),
+    );
+  }
+
+  /// Disconnects mobile mode explicitly (signed-out / user-initiated disconnect).
+  void disconnectMobile() {
+    if (_disposed || !_config.effectiveIsMobile) {
+      return;
+    }
+    _updateState(
+      _state.copyWith(
+        phase: DshRuntimePhase.disconnected,
+        clearEndpointUri: true,
+        clearLaunchToken: true,
+        clearErrorMessage: true,
+        clearPid: true,
+      ),
+    );
   }
 
   void _startMobileMode() {

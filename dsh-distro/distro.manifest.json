@@ -43,6 +43,19 @@
       "platforms": ["darwin", "linux", "win32"]
     },
     {
+      "name": "dsh-mobile-plugin",
+      "version": "workspace:*",
+      "source": "workspace:packages/dsh-mobile-plugin",
+      "distroPackageDir": "packages/dsh-mobile-plugin",
+      "orgRepository": "https://github.com/ai-workspace-lab/dsh-mobile-plugin",
+      "builtIn": true,
+      "enabled": true,
+      "userToggleable": true,
+      "removable": false,
+      "bundleLayer": true,
+      "platforms": ["darwin", "linux", "win32"]
+    },
+    {
       "name": "dshmarket",
       "version": "1.85.1",
       "source": "npm",

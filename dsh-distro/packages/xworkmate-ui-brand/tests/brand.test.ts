@@ -59,10 +59,16 @@ describe('@ai-workspace-lab/xworkmate-ui-brand', () => {
     })
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES)).not.toHaveLength(0)
     expect(Object.keys(XWORKMATE_THEME_OVERRIDES).every((key) => key.startsWith('--dsw-'))).toBe(true)
-    expect(registered).toEqual(['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark'])
+    expect(registered).toEqual([
+      'sidebar.brand.mark',
+      'sidebar.brand.name',
+      'conversation.hero.brand.mark',
+      'settings.section',
+      'settings.section.icon',
+    ])
   })
 
-  it('builds CSS stylesheet containing both light and dark token blocks', () => {
+  it('builds CSS stylesheet containing both light, dark token blocks, and About page styles', () => {
     const css = buildBrandCssText()
     expect(css).toContain('--xw-sidebar-bg: #F4F6FA;')
     expect(css).toContain('--xw-canvas-bg: #141422;')

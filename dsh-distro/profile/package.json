@@ -8,6 +8,7 @@
     "@ai-workspace-lab/dsh-svcplus-account": "workspace:*",
     "@ai-workspace-lab/dsh-bridge-connector": "workspace:*",
     "@ai-workspace-lab/dsh-xconnect-one": "workspace:*",
+    "dsh-mobile-plugin": "workspace:*",
     "@ai-workspace-lab/xworkmate-ui-brand": "workspace:*",
     "@ai-workspace-lab/xworkmate-ui-layout": "workspace:*",
     "@ai-workspace-lab/xworkmate-ui-home": "workspace:*",
@@ -50,6 +51,7 @@
         "@ai-workspace-lab/dsh-svcplus-account",
         "@ai-workspace-lab/dsh-bridge-connector",
         "@ai-workspace-lab/dsh-xconnect-one",
+        "dsh-mobile-plugin",
         "@ai-workspace-lab/xworkmate-ui-brand",
         "@ai-workspace-lab/xworkmate-ui-layout",
         "@ai-workspace-lab/xworkmate-ui-home"

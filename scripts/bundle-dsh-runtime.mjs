@@ -176,6 +176,13 @@ function main() {
   if (sourcePkgPath && fs.existsSync(sourcePkgPath)) {
     fs.copyFileSync(sourcePkgPath, path.join(options.outDir, 'package.json'));
   }
+  const sourceWorkspaceYamlPath = path.join(options.sourceDir, 'pnpm-workspace.yaml');
+  if (fs.existsSync(sourceWorkspaceYamlPath)) {
+    fs.copyFileSync(
+      sourceWorkspaceYamlPath,
+      path.join(options.outDir, 'pnpm-workspace.yaml'),
+    );
+  }
 
   const hasProfile = safeCopyDir(
     path.join(options.sourceDir, 'profile'),
