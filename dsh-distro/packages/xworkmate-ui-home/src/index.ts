@@ -17,6 +17,20 @@ export type {
   HomeHeroProps,
 } from './home-hero.js'
 export {
+  INSPIRATION_CARDS_PER_SLIDE,
+  INSPIRATION_AUTOPLAY_INTERVAL_MS,
+  INSPIRATION_COLLAPSED_STORAGE_KEY,
+  buildInspirationSlides,
+  stepSlideIndex,
+  readInspirationCollapsed,
+  writeInspirationCollapsed,
+} from './inspiration-carousel.js'
+export type {
+  InspirationStorageLike,
+  InspirationCardItem,
+  InspirationSlide,
+} from './inspiration-carousel.js'
+export {
   HOME_SLOT_COUNT,
   getDefaultHomeSlots,
   scenarioTemplateToHomeSlot,

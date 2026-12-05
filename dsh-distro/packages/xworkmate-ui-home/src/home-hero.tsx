@@ -1,16 +1,23 @@
 /**
- * XWorkmate × DeepSeek Harness empty-state home hero, workspace picker pill,
- * and 4 starter cards wired to real distro plugins.
+ * XWorkmate × DeepSeek Harness collapsible bottom Inspiration Mode ("灵感参考")
+ * carousel combining Home starter slots and Bot Team Scenario Catalog templates.
  */
-import type { ReactElement, ReactNode } from 'react'
+import type { KeyboardEvent, ReactElement, ReactNode } from 'react'
 import {
+  CURATED_AGENT_TEAM_SCENARIOS,
   isNativeShellAvailable,
   openExternalUrl,
   pickDirectory,
+  type AgentTeamScenarioTemplate,
   type AttachedScenarioRecord,
 } from '@ai-workspace-lab/xworkmate-ui-layout'
 import type { HomeSlotCard } from './home-slots-store.js'
 import { AttachedScenarioBar } from './home-slot-manager.js'
+import {
+  buildInspirationSlides,
+  stepSlideIndex,
+  type InspirationCardItem,
+} from './inspiration-carousel.js'
 
 export type StarterCardId = 'chat-import' | 'deja-recall' | 'agent-teams' | 'remote-desktop'
 
@@ -141,10 +148,22 @@ export interface HomeHeroProps {
   readonly onStarterAction?: (cardId: StarterCardId) => void
   readonly slots?: readonly HomeSlotCard[]
   readonly onSlotClick?: (slot: HomeSlotCard, index: number) => void
+  readonly catalogTemplates?: readonly AgentTeamScenarioTemplate[]
+  readonly onScenarioClick?: (template: AgentTeamScenarioTemplate) => void
+  readonly onOpenCatalogPanel?: () => void
+  readonly collapsed?: boolean
+  readonly onToggleCollapsed?: () => void
+  readonly activeSlide?: number
+  readonly onSlideChange?: (index: number) => void
+  readonly autoPlay?: boolean
+  readonly onToggleAutoPlay?: () => void
+  readonly onPauseChange?: (paused: boolean) => void
   readonly attachedScenario?: AttachedScenarioRecord | null
   readonly onReinsertScenario?: () => void
   readonly onDetachScenario?: () => void
+  readonly showAttachedBar?: boolean
   readonly controls?: ReactNode
+  readonly drawer?: ReactNode
 }
 
 export function HomeHero({
@@ -152,11 +171,24 @@ export function HomeHero({
   onStarterAction,
   slots,
   onSlotClick,
+  catalogTemplates = CURATED_AGENT_TEAM_SCENARIOS,
+  onScenarioClick,
+  onOpenCatalogPanel,
+  collapsed = false,
+  onToggleCollapsed,
+  activeSlide = 0,
+  onSlideChange,
+  autoPlay = true,
+  onToggleAutoPlay,
+  onPauseChange,
   attachedScenario,
   onReinsertScenario,
   onDetachScenario,
+  showAttachedBar = true,
   controls,
+  drawer,
 }: HomeHeroProps): ReactElement {
+  const isZh = locale === 'zh'
   const effectiveSlots: readonly HomeSlotCard[] =
     slots ??
     XWORKMATE_HOME_STARTER_CARDS.map((card) => ({
@@ -171,9 +203,51 @@ export function HomeHero({
       pluginId: card.pluginId,
     }))
 
+  const slides = buildInspirationSlides(effectiveSlots, catalogTemplates, locale)
+  const safeSlide = slides.length > 0 ? stepSlideIndex(activeSlide, 0, slides.length) : 0
+  const currentSlide = slides[safeSlide]
+  const hasMultipleSlides = slides.length > 1
+
+  const handleCardActivate = (item: InspirationCardItem): void => {
+    if (item.kind === 'home-slot' && item.slot) {
+      if (onSlotClick) {
+        onSlotClick(item.slot, item.slotIndex ?? 0)
+        return
+      }
+      if (item.slot.builtinCardId) {
+        onStarterAction?.(item.slot.builtinCardId)
+      }
+      return
+    }
+    if (item.kind === 'scenario' && item.scenario) {
+      onScenarioClick?.(item.scenario)
+    }
+  }
+
+  const handleSectionKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (collapsed || !hasMultipleSlides) return
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      onSlideChange?.(stepSlideIndex(safeSlide, -1, slides.length))
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      onSlideChange?.(stepSlideIndex(safeSlide, 1, slides.length))
+    }
+  }
+
   return (
-    <div className="xw-home-root" data-xw-home-root="true">
-      {attachedScenario && (
+    <section
+      className={collapsed ? 'xw-home-root is-collapsed' : 'xw-home-root'}
+      data-xw-home-root="true"
+      data-xw-inspiration-collapsed={collapsed ? 'true' : 'false'}
+      aria-label={isZh ? '灵感参考' : 'Inspiration'}
+      onMouseEnter={() => onPauseChange?.(true)}
+      onMouseLeave={() => onPauseChange?.(false)}
+      onFocus={() => onPauseChange?.(true)}
+      onBlur={() => onPauseChange?.(false)}
+      onKeyDown={handleSectionKeyDown}
+    >
+      {showAttachedBar && attachedScenario && (
         <AttachedScenarioBar
           attached={attachedScenario}
           locale={locale}
@@ -181,40 +255,190 @@ export function HomeHero({
           onDetach={onDetachScenario}
         />
       )}
-      <div className="xw-starter-grid" data-xw-starter-grid="true">
-        {effectiveSlots.map((slot, index) => {
-          const cardAttr = slot.kind === 'builtin' && slot.builtinCardId ? slot.builtinCardId : slot.id
-          return (
+
+      <div className="xw-inspiration-header">
+        <div className="xw-inspiration-header-left">
+          <button
+            type="button"
+            className="xw-inspiration-title-btn"
+            onClick={() => {
+              if (collapsed) onToggleCollapsed?.()
+            }}
+            aria-label={isZh ? '灵感参考' : 'Inspiration'}
+          >
+            <span className="xw-inspiration-spark" aria-hidden="true">✦</span>
+            <span>{isZh ? '灵感参考' : 'Inspiration'}</span>
+          </button>
+
+          {!collapsed && hasMultipleSlides && (
+            <div className="xw-carousel-tabs" role="tablist" aria-label={isZh ? '灵感分组' : 'Inspiration slides'}>
+              {slides.map((slide, index) => {
+                const selected = index === safeSlide
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className={selected ? 'xw-carousel-tab is-active' : 'xw-carousel-tab'}
+                    data-xw-carousel-tab={slide.id}
+                    onClick={() => onSlideChange?.(index)}
+                  >
+                    {isZh ? slide.labelZh : slide.labelEn}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="xw-inspiration-header-right">
+          {!collapsed && hasMultipleSlides && (
+            <div className="xw-carousel-nav">
+              <button
+                type="button"
+                className="xw-carousel-nav-btn"
+                data-xw-carousel-prev="true"
+                aria-label={isZh ? '上一组灵感' : 'Previous slide'}
+                title={isZh ? '上一组' : 'Previous'}
+                onClick={() => onSlideChange?.(stepSlideIndex(safeSlide, -1, slides.length))}
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M7.5 2.5 4 6l3.5 3.5" />
+                </svg>
+              </button>
+              <span className="xw-carousel-counter" aria-live="polite">
+                {safeSlide + 1}/{slides.length}
+              </span>
+              <button
+                type="button"
+                className="xw-carousel-nav-btn"
+                data-xw-carousel-next="true"
+                aria-label={isZh ? '下一组灵感' : 'Next slide'}
+                title={isZh ? '下一组' : 'Next'}
+                onClick={() => onSlideChange?.(stepSlideIndex(safeSlide, 1, slides.length))}
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4.5 2.5 8 6 4.5 9.5" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className={autoPlay ? 'xw-carousel-nav-btn is-active' : 'xw-carousel-nav-btn'}
+                data-xw-carousel-autoplay="true"
+                aria-pressed={autoPlay}
+                aria-label={autoPlay ? (isZh ? '暂停轮播' : 'Pause rotation') : (isZh ? '开启轮播' : 'Start rotation')}
+                title={autoPlay ? (isZh ? '暂停轮播' : 'Pause rotation') : (isZh ? '开启轮播' : 'Start rotation')}
+                onClick={() => onToggleAutoPlay?.()}
+              >
+                {autoPlay ? (
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                    <rect x="3" y="2.5" width="2" height="7" rx="0.6" />
+                    <rect x="7" y="2.5" width="2" height="7" rx="0.6" />
+                  </svg>
+                ) : (
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                    <path d="M3.5 2.5 9.5 6l-6 3.5V2.5Z" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          )}
+
+          {!collapsed && onOpenCatalogPanel && (
             <button
-              key={`${slot.id}-${index}`}
               type="button"
-              className="xw-starter-card"
-              data-xw-starter-card={cardAttr}
-              data-xw-starter-slot-kind={slot.kind}
-              onClick={() => {
-                if (onSlotClick) {
-                  onSlotClick(slot, index)
-                  return
-                }
-                if (slot.builtinCardId) {
-                  onStarterAction?.(slot.builtinCardId)
-                }
-              }}
+              className="xw-home-mini-btn"
+              data-xw-inspiration-open-catalog="true"
+              onClick={onOpenCatalogPanel}
             >
-              <div className="xw-starter-card-header">
-                <span className="xw-starter-card-title">
-                  {locale === 'zh' ? slot.titleZh : slot.titleEn}
-                </span>
-                <span className="xw-starter-card-badge">{slot.badge}</span>
-              </div>
-              <p className="xw-starter-card-desc">
-                {locale === 'zh' ? slot.descriptionZh : slot.descriptionEn}
-              </p>
+              {isZh ? '全部场景' : 'All Scenarios'}
             </button>
-          )
-        })}
+          )}
+
+          <button
+            type="button"
+            className="xw-inspiration-toggle-btn"
+            data-xw-inspiration-toggle="true"
+            aria-expanded={!collapsed}
+            onClick={() => onToggleCollapsed?.()}
+          >
+            <span>{collapsed ? (isZh ? '展开' : 'Show') : (isZh ? '收起' : 'Hide')}</span>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={collapsed ? undefined : { transform: 'rotate(180deg)' }}
+            >
+              <path d="M2.5 4.5 6 8l3.5-3.5" />
+            </svg>
+          </button>
+        </div>
       </div>
-      {controls && <div className="xw-home-hero-controls">{controls}</div>}
-    </div>
+
+      {!collapsed && currentSlide && (
+        <>
+          <div className="xw-inspiration-viewport" key={currentSlide.id}>
+            <div
+              className="xw-starter-grid"
+              data-xw-starter-grid="true"
+              data-xw-inspiration-slide={currentSlide.id}
+            >
+              {currentSlide.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="xw-starter-card"
+                  data-xw-starter-card={item.cardAttr}
+                  data-xw-starter-slot-kind={item.kind === 'home-slot' ? item.slot?.kind : 'scenario'}
+                  onClick={() => handleCardActivate(item)}
+                >
+                  <div className="xw-starter-card-header">
+                    <span className="xw-starter-card-title">
+                      {isZh ? item.titleZh : item.titleEn}
+                    </span>
+                    <span className="xw-starter-card-badge">{item.badge}</span>
+                  </div>
+                  <p className="xw-starter-card-desc">
+                    {isZh ? item.descriptionZh : item.descriptionEn}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(hasMultipleSlides || controls) && (
+            <div className="xw-inspiration-footer">
+              <div className="xw-carousel-dots">
+                {hasMultipleSlides &&
+                  slides.map((slide, index) => {
+                    const active = index === safeSlide
+                    return (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        className={active ? 'xw-carousel-dot is-active' : 'xw-carousel-dot'}
+                        data-xw-carousel-dot={String(index)}
+                        aria-label={isZh ? `切换到第 ${index + 1} 组：${slide.labelZh}` : `Go to slide ${index + 1}: ${slide.labelEn}`}
+                        aria-current={active ? 'true' : undefined}
+                        onClick={() => onSlideChange?.(index)}
+                      />
+                    )
+                  })}
+              </div>
+              {controls && <div className="xw-home-hero-controls">{controls}</div>}
+            </div>
+          )}
+
+          {drawer}
+        </>
+      )}
+    </section>
   )
 }

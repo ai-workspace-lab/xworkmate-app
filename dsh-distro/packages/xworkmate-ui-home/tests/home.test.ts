@@ -8,6 +8,7 @@ import {
   synthesizeScenarioTemplateFromMemory,
 } from '@ai-workspace-lab/xworkmate-ui-layout'
 import {
+  apply as applyClient,
   inject as clientInject,
   createHomeStarterHandlers,
 } from '../src/client.js'
@@ -15,17 +16,21 @@ import {
   HomeHero,
   HomeSlotManagerDrawer,
   XWORKMATE_HOME_STARTER_CARDS,
+  buildInspirationSlides,
   dispatchStarterCardAction,
   getDefaultHomeSlots,
   parseHomeSlotsImport,
   pickWorkspaceDirectory,
   pinScenarioToHomeSlots,
   readHomeSlots,
+  readInspirationCollapsed,
   replaceHomeSlotWithScenario,
   resetHomeSlots,
   serializeHomeSlotsForExport,
+  stepSlideIndex,
   updateHomeSlot,
   writeHomeSlots,
+  writeInspirationCollapsed,
 } from '../src/index.js'
 
 function createMemoryStorage() {
@@ -270,5 +275,103 @@ describe('@ai-workspace-lab/xworkmate-ui-home', () => {
     )
     await dispatchStarterCardAction('deja-recall', fallbackHandlers)
     expect(setDraft).toHaveBeenCalledWith('/deja ')
+  })
+
+  it('builds paginated inspiration slides across Home slots and scenario catalog and wraps slide stepping', () => {
+    const defaults = getDefaultHomeSlots()
+    const slides = buildInspirationSlides(defaults, CURATED_AGENT_TEAM_SCENARIOS, 'zh', 4)
+
+    expect(slides.length).toBeGreaterThanOrEqual(2)
+    expect(slides[0].id).toBe('home-slots')
+    expect(slides[0].items).toHaveLength(4)
+    expect(slides[1].id).toBe('catalog-1')
+    expect(slides[1].items).toHaveLength(4)
+    expect(slides[1].items[0].kind).toBe('scenario')
+    expect(slides[1].items[0].scenario?.id).toBe(CURATED_AGENT_TEAM_SCENARIOS[0].id)
+
+    expect(stepSlideIndex(0, -1, slides.length)).toBe(slides.length - 1)
+    expect(stepSlideIndex(slides.length - 1, 1, slides.length)).toBe(0)
+    expect(stepSlideIndex(0, 1, 0)).toBe(0)
+  })
+
+  it('persists and restores Inspiration collapsed state cleanly', () => {
+    const storage = createMemoryStorage()
+    expect(readInspirationCollapsed(false, storage)).toBe(false)
+    expect(readInspirationCollapsed(true, storage)).toBe(true)
+
+    expect(writeInspirationCollapsed(true, storage)).toBe(true)
+    expect(readInspirationCollapsed(false, storage)).toBe(true)
+
+    expect(writeInspirationCollapsed(false, storage)).toBe(true)
+    expect(readInspirationCollapsed(true, storage)).toBe(false)
+  })
+
+  it('renders carousel navigation, scenario slides, and collapsed state cleanly in HomeHero', () => {
+    const expandedSlide0 = renderToStaticMarkup(
+      createElement(HomeHero, {
+        locale: 'zh',
+        collapsed: false,
+        activeSlide: 0,
+        autoPlay: true,
+        onOpenCatalogPanel: vi.fn(),
+      }),
+    )
+    expect(expandedSlide0).toContain('data-xw-inspiration-collapsed="false"')
+    expect(expandedSlide0).toContain('data-xw-carousel-prev="true"')
+    expect(expandedSlide0).toContain('data-xw-carousel-next="true"')
+    expect(expandedSlide0).toContain('data-xw-carousel-autoplay="true"')
+    expect(expandedSlide0).toContain('data-xw-carousel-tab="home-slots"')
+    expect(expandedSlide0).toContain('data-xw-carousel-tab="catalog-1"')
+    expect(expandedSlide0).toContain('data-xw-inspiration-open-catalog="true"')
+    expect(expandedSlide0).toContain('data-xw-inspiration-slide="home-slots"')
+
+    const expandedSlide1 = renderToStaticMarkup(
+      createElement(HomeHero, {
+        locale: 'zh',
+        collapsed: false,
+        activeSlide: 1,
+        autoPlay: false,
+      }),
+    )
+    expect(expandedSlide1).toContain('data-xw-inspiration-slide="catalog-1"')
+    expect(expandedSlide1).toContain(CURATED_AGENT_TEAM_SCENARIOS[0].titleZh)
+
+    const collapsedHtml = renderToStaticMarkup(
+      createElement(HomeHero, {
+        locale: 'zh',
+        collapsed: true,
+      }),
+    )
+    expect(collapsedHtml).toContain('data-xw-inspiration-collapsed="true"')
+    expect(collapsedHtml).toContain('data-xw-inspiration-toggle="true"')
+    expect(collapsedHtml).not.toContain('data-xw-starter-grid="true"')
+  })
+
+  it('registers both conversation.hero.frame (bottom inspiration dock) and conversation.input.dock (attached scenario bar)', () => {
+    const registered = new Map<string, { options: Record<string, unknown>; component: (props: Record<string, unknown>) => unknown }>()
+    const ctx = {
+      slots: {
+        inject: (_slotName: string, factory: () => () => void) => factory(),
+        register: (options: Record<string, unknown>, component: (props: Record<string, unknown>) => unknown) => {
+          registered.set(`${String(options.name)}:${String(options.id ?? '')}`, { options, component })
+          return () => undefined
+        },
+      },
+      locale: {
+        subscribe: () => () => undefined,
+        getSnapshot: () => ({ active: 'zh' }),
+      },
+      layout: { selectPanel: vi.fn() },
+      get: () => undefined,
+      effect: () => undefined,
+    }
+
+    applyClient(ctx)
+
+    expect(registered.has('conversation.hero.frame:xworkmate-home-frame')).toBe(true)
+    expect(registered.has('conversation.input.dock:xworkmate-home-hero')).toBe(true)
+
+    const attachedDock = registered.get('conversation.input.dock:xworkmate-home-hero')
+    expect(renderToStaticMarkup(createElement(attachedDock!.component as never, {}))).toBe('')
   })
 })

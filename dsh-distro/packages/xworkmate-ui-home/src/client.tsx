@@ -1,7 +1,9 @@
 /**
  * Browser half of @ai-workspace-lab/xworkmate-ui-home.
- * Mounts HomeHero into DSH empty-state conversation dock / home slot
- * and wires starter cards to dsh-chat-import, dsh-deja, dsh-agent-teams, and ds-harness-remote.
+ * Mounts AttachedScenarioBar above the composer (`conversation.input.dock`) and
+ * the collapsible, rotating Inspiration Mode ("灵感参考") panel below the
+ * composer card (`conversation.hero.frame`), wired to dsh-chat-import, dsh-deja,
+ * dsh-agent-teams, and ds-harness-remote.
  */
 import {
   createElement,
@@ -38,9 +40,17 @@ import {
   type HomeSlotCard,
 } from './home-slots-store.js'
 import {
+  AttachedScenarioBar,
   HomeSlotManagerDrawer,
   type HomeManagerTab,
 } from './home-slot-manager.js'
+import {
+  INSPIRATION_AUTOPLAY_INTERVAL_MS,
+  buildInspirationSlides,
+  readInspirationCollapsed,
+  stepSlideIndex,
+  writeInspirationCollapsed,
+} from './inspiration-carousel.js'
 
 export * from './index.js'
 
@@ -140,11 +150,130 @@ export function createHomeStarterHandlers(
 }
 
 const HOME_INJECTED_CSS = `
+.xw-inspiration-host {
+  width: 100%;
+  max-width: var(--dsh-composer-card-max-width, 760px);
+  margin: 8px auto 0;
+  box-sizing: border-box;
+}
+
 .xw-home-root {
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: 100%;
+}
+
+.xw-home-root.is-collapsed {
+  gap: 0;
+}
+
+.xw-inspiration-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+
+.xw-inspiration-header-left,
+.xw-inspiration-header-right,
+.xw-carousel-tabs,
+.xw-carousel-nav,
+.xw-carousel-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.xw-inspiration-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, var(--xw-text-secondary, #667085));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xw-inspiration-title-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, var(--xw-hover-bg, #EAEEF6));
+  color: var(--dsw-alias-label-primary, var(--xw-text-primary, #1C1B1F));
+}
+
+.xw-inspiration-spark {
+  color: var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #0B57D0));
+}
+
+.xw-carousel-tab,
+.xw-carousel-nav-btn,
+.xw-inspiration-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--xw-border-subtle, #E4E8F0));
+  background: var(--dsw-specific-surface-primary, var(--xw-surface-primary, #FFFFFF));
+  color: var(--dsw-alias-label-secondary, var(--xw-text-secondary, #667085));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.xw-carousel-nav-btn {
+  width: 24px;
+  padding: 0;
+}
+
+.xw-carousel-tab:hover,
+.xw-carousel-nav-btn:hover,
+.xw-inspiration-toggle-btn:hover {
+  border-color: var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #0B57D0));
+  background: var(--dsw-alias-interactive-bg-hover, var(--xw-hover-bg, #EAEEF6));
+  color: var(--dsw-alias-label-primary, var(--xw-text-primary, #1C1B1F));
+}
+
+.xw-carousel-tab.is-active,
+.xw-carousel-nav-btn.is-active {
+  background: var(--xw-accent-muted, #E8F0FB);
+  border-color: var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #0B57D0));
+  color: var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #0B57D0));
+  font-weight: 600;
+}
+
+.xw-carousel-counter {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-caption, var(--xw-text-secondary, #667085));
+  padding: 0 2px;
+}
+
+.xw-inspiration-viewport {
+  width: 100%;
+  animation: xw-inspiration-fade 180ms ease;
+}
+
+@keyframes xw-inspiration-fade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .xw-starter-grid {
@@ -187,12 +316,17 @@ const HOME_INJECTED_CSS = `
 }
 
 .xw-starter-card-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--xw-text-primary, #1C1B1F);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .xw-starter-card-badge {
+  flex: 0 0 auto;
   font-size: 11px;
   font-weight: 500;
   padding: 2px 8px;
@@ -207,14 +341,61 @@ const HOME_INJECTED_CSS = `
   font-size: 12px;
   line-height: 18px;
   color: var(--xw-text-secondary, #667085);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-[data-conversation-content]:not([data-content-phase="hero"]) .xw-starter-grid,
-[data-conversation-content]:not([data-content-phase="hero"]) .xw-home-hero-controls { display: none; }
-.xw-starter-card:focus-visible { outline: 2px solid var(--xw-accent-primary); outline-offset: 2px; }
+.xw-starter-card:focus-visible,
+.xw-carousel-tab:focus-visible,
+.xw-carousel-nav-btn:focus-visible,
+.xw-inspiration-toggle-btn:focus-visible,
+.xw-carousel-dot:focus-visible {
+  outline: 2px solid var(--xw-accent-primary, #0B57D0);
+  outline-offset: 2px;
+}
+
+.xw-inspiration-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.xw-carousel-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l2, #CBD5E1);
+  cursor: pointer;
+  transition: width 140ms ease, background-color 140ms ease;
+}
+
+.xw-carousel-dot.is-active {
+  width: 16px;
+  background: var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #0B57D0));
+}
+
+@media (max-width: 600px) {
+  .xw-starter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .xw-starter-card { transition: none; }
-  .xw-starter-card:hover { transform: none; }
+  .xw-starter-card,
+  .xw-inspiration-viewport,
+  .xw-carousel-dot {
+    animation: none;
+    transition: none;
+  }
+  .xw-starter-card:hover {
+    transform: none;
+  }
 }
 
 .xw-attached-scenario-bar {
@@ -249,6 +430,10 @@ const HOME_INJECTED_CSS = `
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.xw-home-hero-controls {
+  margin-left: auto;
 }
 
 .xw-home-microbar {
@@ -291,7 +476,7 @@ const HOME_INJECTED_CSS = `
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 2px;
   padding: 12px;
   border-radius: 12px;
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
@@ -390,10 +575,10 @@ const HOME_INJECTED_CSS = `
   font-size: 12px;
   color: #DC2626;
 }
-body[data-ds-dark-theme] .xw-home-manager {
-  background: var(--xw-surface-secondary, #1E2433);
-  border-color: var(--xw-border-subtle, #2A3244);
-}
+body[data-ds-dark-theme] .xw-carousel-tab,
+body[data-ds-dark-theme] .xw-carousel-nav-btn,
+body[data-ds-dark-theme] .xw-inspiration-toggle-btn,
+body[data-ds-dark-theme] .xw-starter-card,
 body[data-ds-dark-theme] .xw-home-slot-row,
 body[data-ds-dark-theme] .xw-home-select,
 body[data-ds-dark-theme] .xw-home-input,
@@ -403,6 +588,20 @@ body[data-ds-dark-theme] .xw-home-tab-btn {
   background: var(--xw-surface-primary, #171C28);
   border-color: var(--xw-border-subtle, #2A3244);
   color: var(--xw-text-primary, #E6E1E5);
+}
+body[data-ds-dark-theme] .xw-starter-card:hover {
+  background: var(--xw-surface-secondary, #1E2433);
+}
+body[data-ds-dark-theme] .xw-carousel-tab.is-active,
+body[data-ds-dark-theme] .xw-carousel-nav-btn.is-active,
+body[data-ds-dark-theme] .xw-home-tab-btn.is-active {
+  background: var(--xw-accent-muted, rgba(103, 158, 254, 0.16));
+  border-color: var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #679EFE));
+  color: var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #679EFE));
+}
+body[data-ds-dark-theme] .xw-home-manager {
+  background: var(--xw-surface-secondary, #1E2433);
+  border-color: var(--xw-border-subtle, #2A3244);
 }
 `
 
@@ -427,19 +626,80 @@ function slotCardToTemplate(slot: HomeSlotCard): AgentTeamScenarioTemplate {
   }
 }
 
-function ConnectedHomeHero({
-  ctx,
-  inputActions,
-}: {
-  ctx: HomeClientContext
-  inputActions?: InputActionsLike
-}): ReactElement {
+function useResolvedLocale(ctx: HomeClientContext): 'zh' | 'en' {
   const locale = useSyncExternalStore(
     (listener) => ctx.locale.subscribe(listener),
     () => ctx.locale.getSnapshot().active,
     () => 'zh',
   )
-  const resolvedLocale: 'zh' | 'en' = locale.startsWith('zh') ? 'zh' : 'en'
+  return locale.startsWith('zh') ? 'zh' : 'en'
+}
+
+function ConnectedAttachedScenarioBar({
+  ctx,
+  inputActions,
+}: {
+  ctx: HomeClientContext
+  inputActions?: InputActionsLike
+}): ReactElement | null {
+  const resolvedLocale = useResolvedLocale(ctx)
+  const [attachedScenario, setAttachedScenario] = useState<AttachedScenarioRecord | null>(null)
+
+  useEffect(() => {
+    const refresh = (): void => {
+      setAttachedScenario(readAttachedScenario())
+    }
+    refresh()
+    return subscribeScenarioStateChanges(refresh)
+  }, [])
+
+  if (!attachedScenario) return null
+
+  return (
+    <AttachedScenarioBar
+      attached={attachedScenario}
+      locale={resolvedLocale}
+      onReinsert={() => {
+        const outcome = attachScenarioToTaskSession(
+          {
+            id: attachedScenario.id,
+            badgeZh: attachedScenario.badgeZh,
+            badgeEn: attachedScenario.badgeEn,
+            titleZh: attachedScenario.titleZh,
+            titleEn: attachedScenario.titleEn,
+            deliverableZh: attachedScenario.deliverableZh ?? '',
+            deliverableEn: attachedScenario.deliverableEn ?? '',
+            roles: [],
+            promptZh: attachedScenario.promptZh,
+            promptEn: attachedScenario.promptEn,
+          },
+          {
+            startSessionWithPrompt: (prompt, whenDraftExists = 'append') => {
+              insertPromptIntoTaskSession(ctx, prompt, whenDraftExists, inputActions)
+            },
+            selectConversationPanel: () => (ctx.layout ?? ctx.get<LayoutServiceLike>('layout'))?.selectPanel(null),
+          },
+          resolvedLocale,
+          { mode: 'append' },
+        )
+        setAttachedScenario(outcome.attached)
+      }}
+      onDetach={() => {
+        writeAttachedScenario(null)
+        setAttachedScenario(null)
+      }}
+    />
+  )
+}
+
+function ConnectedHomeInspiration({
+  ctx,
+  hero,
+}: {
+  ctx: HomeClientContext
+  hero: boolean
+}): ReactElement {
+  const resolvedLocale = useResolvedLocale(ctx)
   const isZh = resolvedLocale === 'zh'
 
   const catalogRegistry = ctx.get<AgentTeamScenarioCatalogRegistry>('agentTeamsCatalog')
@@ -451,44 +711,69 @@ function ConnectedHomeHero({
 
   const [slots, setSlots] = useState<readonly HomeSlotCard[]>(() => getDefaultHomeSlots())
   const [customTemplates, setCustomTemplates] = useState<readonly AgentTeamScenarioTemplate[]>([])
-  const [attachedScenario, setAttachedScenario] = useState<AttachedScenarioRecord | null>(null)
   const [managerOpen, setManagerOpen] = useState(false)
   const [managerTab, setManagerTab] = useState<HomeManagerTab>('slots')
+  const [collapsed, setCollapsed] = useState<boolean>(() =>
+    hero ? readInspirationCollapsed(false) : true,
+  )
+  const [activeSlide, setActiveSlide] = useState(0)
+  const [autoPlay, setAutoPlay] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true
+    return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  })
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
     const refreshFromStorage = (): void => {
       setSlots(readHomeSlots())
       setCustomTemplates(readCustomScenarioTemplates())
-      setAttachedScenario(readAttachedScenario())
     }
     refreshFromStorage()
     return subscribeScenarioStateChanges(refreshFromStorage)
   }, [])
+
+  useEffect(() => {
+    setCollapsed(hero ? readInspirationCollapsed(false) : true)
+  }, [hero])
 
   const allCatalogTemplates = mergeAgentTeamScenarios(
     CURATED_AGENT_TEAM_SCENARIOS,
     customTemplates,
     pluginTemplates,
   )
+  const slides = buildInspirationSlides(slots, allCatalogTemplates, resolvedLocale)
+
+  useEffect(() => {
+    if (activeSlide >= slides.length && slides.length > 0) {
+      setActiveSlide(0)
+    }
+  }, [activeSlide, slides.length])
+
+  useEffect(() => {
+    if (collapsed || !autoPlay || paused || managerOpen || slides.length <= 1) return
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => stepSlideIndex(prev, 1, slides.length))
+    }, INSPIRATION_AUTOPLAY_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [collapsed, autoPlay, paused, managerOpen, slides.length])
 
   const attachTemplate = (template: AgentTeamScenarioTemplate): void => {
-    const outcome = attachScenarioToTaskSession(
+    attachScenarioToTaskSession(
       template,
       {
         startSessionWithPrompt: (prompt, whenDraftExists = 'append') => {
-          insertPromptIntoTaskSession(ctx, prompt, whenDraftExists, inputActions)
+          insertPromptIntoTaskSession(ctx, prompt, whenDraftExists)
         },
         selectConversationPanel: () => (ctx.layout ?? ctx.get<LayoutServiceLike>('layout'))?.selectPanel(null),
       },
       resolvedLocale,
       { mode: 'append' },
     )
-    setAttachedScenario(outcome.attached)
   }
 
   const handleSlotClick = (slot: HomeSlotCard): void => {
     if (slot.kind === 'builtin' && slot.builtinCardId) {
-      void dispatchStarterCardAction(slot.builtinCardId, createHomeStarterHandlers(ctx, inputActions))
+      void dispatchStarterCardAction(slot.builtinCardId, createHomeStarterHandlers(ctx))
       return
     }
 
@@ -500,7 +785,7 @@ function ConnectedHomeHero({
   }
 
   const dispatchMemoryPrompt = (prompt: string): void => {
-    insertPromptIntoTaskSession(ctx, prompt, 'append', inputActions)
+    insertPromptIntoTaskSession(ctx, prompt, 'append')
   }
 
   const openManager = (tab: HomeManagerTab): void => {
@@ -512,81 +797,77 @@ function ConnectedHomeHero({
     setManagerOpen(true)
   }
 
+  const handleToggleCollapsed = (): void => {
+    setCollapsed((current) => {
+      const next = !current
+      if (hero) {
+        writeInspirationCollapsed(next)
+      }
+      return next
+    })
+  }
+
   const controls = (
-    <>
-      <div className="xw-home-microbar">
-        <button
-          type="button"
-          className="xw-home-mini-btn"
-          data-xw-home-open-slots="true"
-          onClick={() => openManager('slots')}
-        >
-          {isZh ? '替换 / 自定义场景' : 'Customize Slots'}
-        </button>
-        <button
-          type="button"
-          className="xw-home-mini-btn"
-          data-xw-home-open-memory="true"
-          onClick={() => openManager('memory')}
-        >
-          {isZh ? '✦ 历史记忆总结模板' : '✦ From Memory'}
-        </button>
-        <button
-          type="button"
-          className="xw-home-mini-btn"
-          data-xw-home-open-import-export="true"
-          onClick={() => openManager('import-export')}
-        >
-          {isZh ? '导入 / 导出' : 'Import / Export'}
-        </button>
-      </div>
-      {managerOpen && (
-        <HomeSlotManagerDrawer
-          activeTab={managerTab}
-          locale={resolvedLocale}
-          slots={slots}
-          catalogTemplates={allCatalogTemplates}
-          onTabChange={setManagerTab}
-          onSlotsChange={setSlots}
-          onAttachScenarioTemplate={attachTemplate}
-          onSynthesizeViaAgent={dispatchMemoryPrompt}
-          onClose={() => setManagerOpen(false)}
-        />
-      )}
-    </>
+    <div className="xw-home-microbar">
+      <button
+        type="button"
+        className="xw-home-mini-btn"
+        data-xw-home-open-slots="true"
+        onClick={() => openManager('slots')}
+      >
+        {isZh ? '替换 / 自定义场景' : 'Customize Slots'}
+      </button>
+      <button
+        type="button"
+        className="xw-home-mini-btn"
+        data-xw-home-open-memory="true"
+        onClick={() => openManager('memory')}
+      >
+        {isZh ? '✦ 历史记忆总结模板' : '✦ From Memory'}
+      </button>
+      <button
+        type="button"
+        className="xw-home-mini-btn"
+        data-xw-home-open-import-export="true"
+        onClick={() => openManager('import-export')}
+      >
+        {isZh ? '导入 / 导出' : 'Import / Export'}
+      </button>
+    </div>
   )
+
+  const drawer = managerOpen ? (
+    <HomeSlotManagerDrawer
+      activeTab={managerTab}
+      locale={resolvedLocale}
+      slots={slots}
+      catalogTemplates={allCatalogTemplates}
+      onTabChange={setManagerTab}
+      onSlotsChange={setSlots}
+      onAttachScenarioTemplate={attachTemplate}
+      onSynthesizeViaAgent={dispatchMemoryPrompt}
+      onClose={() => setManagerOpen(false)}
+    />
+  ) : null
 
   return (
     <HomeHero
       locale={resolvedLocale}
       slots={slots}
       onSlotClick={handleSlotClick}
-      attachedScenario={attachedScenario}
-      onReinsertScenario={() => {
-        if (!attachedScenario) return
-        attachTemplate({
-          id: attachedScenario.id,
-          category: 'engineering',
-          badgeZh: attachedScenario.badgeZh,
-          badgeEn: attachedScenario.badgeEn,
-          titleZh: attachedScenario.titleZh,
-          titleEn: attachedScenario.titleEn,
-          summaryZh: attachedScenario.deliverableZh ?? '',
-          summaryEn: attachedScenario.deliverableEn ?? '',
-          deliverableZh: attachedScenario.deliverableZh ?? '',
-          deliverableEn: attachedScenario.deliverableEn ?? '',
-          hasHumanGate: false,
-          roles: [],
-          recommendedPlugins: [],
-          promptZh: attachedScenario.promptZh,
-          promptEn: attachedScenario.promptEn,
-        })
-      }}
-      onDetachScenario={() => {
-        writeAttachedScenario(null)
-        setAttachedScenario(null)
-      }}
+      catalogTemplates={allCatalogTemplates}
+      onScenarioClick={attachTemplate}
+      onOpenCatalogPanel={() => (ctx.layout ?? ctx.get<LayoutServiceLike>('layout'))?.selectPanel('bot-team')}
+      collapsed={collapsed}
+      onToggleCollapsed={handleToggleCollapsed}
+      activeSlide={activeSlide}
+      onSlideChange={(idx) => setActiveSlide(stepSlideIndex(idx, 0, slides.length))}
+      autoPlay={autoPlay}
+      onToggleAutoPlay={() => setAutoPlay((prev) => !prev)}
+      onPauseChange={setPaused}
+      showAttachedBar={false}
       controls={controls}
+      drawer={drawer}
     />
   )
 }
@@ -602,21 +883,28 @@ function HomeFrame({ ctx, children, hero }: {
   useLayoutEffect(() => {
     setPortal(null)
     const root = frame.current
-    if (!hero || !root) return
+    if (!root || typeof document === 'undefined') return
 
     const node = document.createElement('div')
+    node.className = 'xw-inspiration-host'
+    node.dataset.xwInspirationHost = 'true'
+
     const attach = () => {
-      // The native input dock is session-scoped and is absent before Workspace selection.
-      const composer = root.closest('[data-conversation-content]')
-      const input = root.querySelector('[data-composer-card]')
-      if (composer?.hasAttribute('data-conversation-session') || !input?.parentElement) {
-        node.remove()
+      const card = root.querySelector('[data-composer-card]')
+      const dock = root.querySelector('[data-composer-dock]')
+      const parent = card?.parentElement
+      if (!card || !parent) {
+        if (node.isConnected) node.remove()
         setPortal(null)
         return
       }
-      if (node.parentElement !== input.parentElement) input.before(node)
-      setPortal(node)
+      const anchor = dock && dock.parentElement === parent ? dock : card
+      if (node.parentElement !== parent || node.previousElementSibling !== anchor) {
+        anchor.after(node)
+      }
+      setPortal((current) => (current === node ? current : node))
     }
+
     const observer = new MutationObserver(attach)
     observer.observe(root, { childList: true, subtree: true })
     attach()
@@ -629,7 +917,7 @@ function HomeFrame({ ctx, children, hero }: {
   return (
     <div ref={frame} style={{ display: 'contents' }}>
       {children}
-      {portal && createPortal(<ConnectedHomeHero ctx={ctx} />, portal)}
+      {portal && createPortal(<ConnectedHomeInspiration ctx={ctx} hero={hero} />, portal)}
     </div>
   )
 }
@@ -661,7 +949,7 @@ export function apply(ctx: HomeClientContext): void {
     ctx.slots.register(
       { name: 'conversation.input.dock', id: 'xworkmate-home-hero', order: -100 },
       (props?: { inputActions?: InputActionsLike }) =>
-        createElement(ConnectedHomeHero, { ctx, inputActions: props?.inputActions }),
+        createElement(ConnectedAttachedScenarioBar, { ctx, inputActions: props?.inputActions }),
     ),
   )
 }
