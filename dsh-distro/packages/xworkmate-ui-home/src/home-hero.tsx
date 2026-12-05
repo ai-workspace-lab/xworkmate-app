@@ -2,8 +2,15 @@
  * XWorkmate × DeepSeek Harness empty-state home hero, workspace picker pill,
  * and 4 starter cards wired to real distro plugins.
  */
-import type { ReactElement } from 'react'
-import { isNativeShellAvailable, openExternalUrl, pickDirectory } from '@ai-workspace-lab/xworkmate-ui-layout'
+import type { ReactElement, ReactNode } from 'react'
+import {
+  isNativeShellAvailable,
+  openExternalUrl,
+  pickDirectory,
+  type AttachedScenarioRecord,
+} from '@ai-workspace-lab/xworkmate-ui-layout'
+import type { HomeSlotCard } from './home-slots-store.js'
+import { AttachedScenarioBar } from './home-slot-manager.js'
 
 export type StarterCardId = 'chat-import' | 'deja-recall' | 'agent-teams' | 'remote-desktop'
 
@@ -132,30 +139,82 @@ export async function pickWorkspaceDirectory(
 export interface HomeHeroProps {
   readonly locale?: 'zh' | 'en'
   readonly onStarterAction?: (cardId: StarterCardId) => void
+  readonly slots?: readonly HomeSlotCard[]
+  readonly onSlotClick?: (slot: HomeSlotCard, index: number) => void
+  readonly attachedScenario?: AttachedScenarioRecord | null
+  readonly onReinsertScenario?: () => void
+  readonly onDetachScenario?: () => void
+  readonly controls?: ReactNode
 }
 
-export function HomeHero({ locale = 'zh', onStarterAction }: HomeHeroProps): ReactElement {
+export function HomeHero({
+  locale = 'zh',
+  onStarterAction,
+  slots,
+  onSlotClick,
+  attachedScenario,
+  onReinsertScenario,
+  onDetachScenario,
+  controls,
+}: HomeHeroProps): ReactElement {
+  const effectiveSlots: readonly HomeSlotCard[] =
+    slots ??
+    XWORKMATE_HOME_STARTER_CARDS.map((card) => ({
+      id: card.id,
+      kind: 'builtin',
+      builtinCardId: card.id,
+      titleZh: card.titleZh,
+      titleEn: card.titleEn,
+      descriptionZh: card.descriptionZh,
+      descriptionEn: card.descriptionEn,
+      badge: card.badge,
+      pluginId: card.pluginId,
+    }))
+
   return (
-    <div className="xw-starter-grid" data-xw-starter-grid="true">
-      {XWORKMATE_HOME_STARTER_CARDS.map((card) => (
-        <button
-          key={card.id}
-          type="button"
-          className="xw-starter-card"
-          data-xw-starter-card={card.id}
-          onClick={() => onStarterAction?.(card.id)}
-        >
-          <div className="xw-starter-card-header">
-            <span className="xw-starter-card-title">
-              {locale === 'zh' ? card.titleZh : card.titleEn}
-            </span>
-            <span className="xw-starter-card-badge">{card.badge}</span>
-          </div>
-          <p className="xw-starter-card-desc">
-            {locale === 'zh' ? card.descriptionZh : card.descriptionEn}
-          </p>
-        </button>
-      ))}
+    <div className="xw-home-root" data-xw-home-root="true">
+      {attachedScenario && (
+        <AttachedScenarioBar
+          attached={attachedScenario}
+          locale={locale}
+          onReinsert={onReinsertScenario}
+          onDetach={onDetachScenario}
+        />
+      )}
+      <div className="xw-starter-grid" data-xw-starter-grid="true">
+        {effectiveSlots.map((slot, index) => {
+          const cardAttr = slot.kind === 'builtin' && slot.builtinCardId ? slot.builtinCardId : slot.id
+          return (
+            <button
+              key={`${slot.id}-${index}`}
+              type="button"
+              className="xw-starter-card"
+              data-xw-starter-card={cardAttr}
+              data-xw-starter-slot-kind={slot.kind}
+              onClick={() => {
+                if (onSlotClick) {
+                  onSlotClick(slot, index)
+                  return
+                }
+                if (slot.builtinCardId) {
+                  onStarterAction?.(slot.builtinCardId)
+                }
+              }}
+            >
+              <div className="xw-starter-card-header">
+                <span className="xw-starter-card-title">
+                  {locale === 'zh' ? slot.titleZh : slot.titleEn}
+                </span>
+                <span className="xw-starter-card-badge">{slot.badge}</span>
+              </div>
+              <p className="xw-starter-card-desc">
+                {locale === 'zh' ? slot.descriptionZh : slot.descriptionEn}
+              </p>
+            </button>
+          )
+        })}
+      </div>
+      {controls && <div className="xw-home-hero-controls">{controls}</div>}
     </div>
   )
 }

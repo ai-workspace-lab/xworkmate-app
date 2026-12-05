@@ -135,7 +135,7 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
     })
     expect(startSession).toHaveBeenCalledWith(undefined, {
       prompt: 'Launch SRE Loop',
-      whenDraftExists: 'replace',
+      whenDraftExists: 'append',
     })
     expect(selectPanel).toHaveBeenCalledWith(null)
 

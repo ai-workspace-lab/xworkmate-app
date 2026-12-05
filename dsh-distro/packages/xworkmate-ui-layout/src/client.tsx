@@ -13,7 +13,6 @@ import { createPortal } from 'react-dom'
 import {
   CURATED_AGENT_TEAM_SCENARIOS,
   createAgentTeamScenarioCatalogRegistry,
-  dispatchAgentTeamScenarioLaunch,
   readPinnedScenarioIds,
   togglePinnedScenarioId,
   writePinnedScenarioIds,
@@ -24,6 +23,11 @@ import {
   AgentTeamScenarioDetailView,
   AgentTeamsCatalogSection,
 } from './agent-teams-catalog-view.js'
+import {
+  HOME_SCENARIO_SLOTS_STORAGE_KEY,
+  attachScenarioToTaskSession,
+  notifyScenarioStateChanged,
+} from './scenario-memory-synthesizer.js'
 
 export * from './index.js'
 
@@ -222,6 +226,21 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+.xw-catalog-synth-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.xw-catalog-select {
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: var(--xw-surface-primary, #FFFFFF);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
 }
 .xw-catalog-grid,
 .xw-catalog-slot-grid {
@@ -698,10 +717,53 @@ function BotTeamIcon({ size = 16 }: { size?: number }): ReactElement {
   )
 }
 
+function pinScenarioToHomeStorage(template: AgentTeamScenarioTemplate, locale: 'zh' | 'en'): void {
+  if (typeof window === 'undefined') return
+  try {
+    const raw = window.localStorage.getItem(HOME_SCENARIO_SLOTS_STORAGE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    const list: Array<Record<string, unknown>> = Array.isArray(parsed)
+      ? parsed.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'))
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>).slots)
+        ? ((parsed as Record<string, unknown>).slots as unknown[]).filter(
+            (x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'),
+          )
+        : []
+
+    const nextSlot = {
+      id: `scenario:${template.id}`,
+      kind: 'scenario',
+      scenarioId: template.id,
+      titleZh: template.titleZh,
+      titleEn: template.titleEn,
+      descriptionZh: template.summaryZh,
+      descriptionEn: template.summaryEn,
+      badge: locale === 'zh' ? template.badgeZh : template.badgeEn,
+      pluginId: template.recommendedPlugins[0]?.id ?? '@nanmicoder/dsh-agent-teams',
+      promptZh: template.promptZh,
+      promptEn: template.promptEn,
+    }
+
+    const padded = [...list]
+    while (padded.length < 4) {
+      padded.push({})
+    }
+    const existingIndex = padded.findIndex((item) => item?.scenarioId === template.id)
+    const targetIndex = existingIndex >= 0 ? existingIndex : 3
+    padded[targetIndex] = nextSlot
+    window.localStorage.setItem(HOME_SCENARIO_SLOTS_STORAGE_KEY, JSON.stringify({ version: 1, slots: padded.slice(0, 4) }))
+    notifyScenarioStateChanged('home')
+  } catch (error) {
+    console.warn('[xworkmate-ui-layout] Failed pinning scenario to home slots:', error)
+  }
+}
+
 export function BotTeamPanel({
   onOpenAgentTeams,
   onOpenMarket,
   onLaunchScenario,
+  onPinToHome,
+  onSynthesizeViaAgent,
   registry,
   locale = 'zh',
   initialActiveScenarioId = null,
@@ -710,6 +772,8 @@ export function BotTeamPanel({
   onOpenAgentTeams: () => void
   onOpenMarket?: () => void
   onLaunchScenario?: (template: AgentTeamScenarioTemplate) => void
+  onPinToHome?: (template: AgentTeamScenarioTemplate) => void
+  onSynthesizeViaAgent?: (prompt: string) => void
   registry?: AgentTeamScenarioCatalogRegistry
   locale?: 'zh' | 'en'
   initialActiveScenarioId?: string | null
@@ -761,6 +825,7 @@ export function BotTeamPanel({
             isPinned={pinnedIds.includes(activeScenario.id)}
             onBack={() => setActiveScenario(null)}
             onTogglePin={handleTogglePin}
+            onPinToHome={onPinToHome}
             onLaunchTemplate={onLaunchScenario}
             statusCardsSlot={statusCardsSlot}
             liveSectionSlot={liveSectionSlot}
@@ -802,6 +867,8 @@ export function BotTeamPanel({
               onSelectTemplate={(template) => setActiveScenario(template)}
               extraSlotCards={catalogSlot}
               onLaunchTemplate={onLaunchScenario}
+              onPinToHome={onPinToHome}
+              onSynthesizeViaAgent={onSynthesizeViaAgent}
               onOpenMarket={onOpenMarket}
             />
           </>
@@ -817,6 +884,8 @@ function ConnectedBotTeamPanel({
   onOpenAgentTeams,
   onOpenMarket,
   onLaunchScenario,
+  onPinToHome,
+  onSynthesizeViaAgent,
   renderSlot,
 }: {
   ctx: CordisClientContext
@@ -824,6 +893,8 @@ function ConnectedBotTeamPanel({
   onOpenAgentTeams: () => void
   onOpenMarket: () => void
   onLaunchScenario: (template: AgentTeamScenarioTemplate, locale?: 'zh' | 'en') => void
+  onPinToHome: (template: AgentTeamScenarioTemplate, locale?: 'zh' | 'en') => void
+  onSynthesizeViaAgent: (prompt: string) => void
   renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode
 }): ReactElement {
   const localeService = ctx.get<LocaleServiceLike>('locale')
@@ -840,6 +911,8 @@ function ConnectedBotTeamPanel({
     onOpenAgentTeams,
     onOpenMarket,
     onLaunchScenario: (template) => onLaunchScenario(template, resolvedLocale),
+    onPinToHome: (template) => onPinToHome(template, resolvedLocale),
+    onSynthesizeViaAgent,
     renderSlot,
   })
 }
@@ -943,14 +1016,25 @@ export function apply(ctx: CordisClientContext): void {
     ctx.layout.selectPanel('plugins')
   }
 
+  const dispatchPromptToTaskSession = (prompt: string, whenDraftExists: 'append' | 'replace' = 'append'): void => {
+    const uiWorkspace = ctx.get<UiWorkspaceServiceLike>('uiWorkspace')
+    const uiConversation = ctx.get<UiConversationServiceLike>('uiConversation')
+    if (uiWorkspace?.startSession) {
+      uiWorkspace.startSession(undefined, { prompt, whenDraftExists })
+    } else if (uiConversation?.setDraft) {
+      uiConversation.setDraft(prompt)
+    }
+    ctx.layout.selectPanel(null)
+  }
+
   const handleLaunchScenario = (template: AgentTeamScenarioTemplate, locale: 'zh' | 'en' = 'zh'): void => {
     const uiWorkspace = ctx.get<UiWorkspaceServiceLike>('uiWorkspace')
     const uiConversation = ctx.get<UiConversationServiceLike>('uiConversation')
-    dispatchAgentTeamScenarioLaunch(
+    attachScenarioToTaskSession(
       template,
       {
         startSessionWithPrompt: uiWorkspace?.startSession
-          ? (prompt) => uiWorkspace.startSession?.(undefined, { prompt, whenDraftExists: 'replace' })
+          ? (prompt, whenDraftExists = 'append') => uiWorkspace.startSession?.(undefined, { prompt, whenDraftExists })
           : undefined,
         setComposerDraft: uiConversation?.setDraft
           ? (prompt) => uiConversation.setDraft?.(prompt)
@@ -958,7 +1042,16 @@ export function apply(ctx: CordisClientContext): void {
         selectConversationPanel: () => ctx.layout.selectPanel(null),
       },
       locale,
+      { mode: 'append' },
     )
+  }
+
+  const handlePinToHome = (template: AgentTeamScenarioTemplate, locale: 'zh' | 'en' = 'zh'): void => {
+    pinScenarioToHomeStorage(template, locale)
+  }
+
+  const handleSynthesizeViaAgent = (prompt: string): void => {
+    dispatchPromptToTaskSession(prompt, 'append')
   }
 
   ctx.slots.inject('main', () =>
@@ -980,6 +1073,8 @@ export function apply(ctx: CordisClientContext): void {
           onOpenAgentTeams: openAgentTeams,
           onOpenMarket: openMarket,
           onLaunchScenario: handleLaunchScenario,
+          onPinToHome: handlePinToHome,
+          onSynthesizeViaAgent: handleSynthesizeViaAgent,
           renderSlot,
         }),
     ),

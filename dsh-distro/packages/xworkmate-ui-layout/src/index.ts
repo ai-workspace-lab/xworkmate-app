@@ -84,6 +84,27 @@ export type {
   AgentTeamsCatalogSectionProps,
   AgentTeamScenarioDetailViewProps,
 } from './agent-teams-catalog-view.js'
+export {
+  ACTIVE_ATTACHED_SCENARIO_STORAGE_KEY,
+  HOME_SCENARIO_SLOTS_STORAGE_KEY,
+  XWORKMATE_SCENARIO_SYNC_EVENT,
+  notifyScenarioStateChanged,
+  subscribeScenarioStateChanges,
+  readAttachedScenario,
+  writeAttachedScenario,
+  formatScenarioSessionAttachment,
+  attachScenarioToTaskSession,
+  serializeScenarioTemplatesForExport,
+  synthesizeScenarioTemplateFromMemory,
+  buildMemorySynthesisPrompt,
+} from './scenario-memory-synthesizer.js'
+export type {
+  ScenarioSyncScope,
+  AttachedScenarioRecord,
+  AttachScenarioHandlers,
+  AttachScenarioOutcome,
+  MemorySynthesisInput,
+} from './scenario-memory-synthesizer.js'
 
 /** Host plugin body — browser shell presentation ships via exports["./client"]. */
 export function apply(): void {}

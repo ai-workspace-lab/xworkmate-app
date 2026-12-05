@@ -17,9 +17,16 @@ import {
   writeCustomScenarioTemplates,
   writePinnedScenarioIds,
   type AgentTeamScenarioCatalogRegistry,
+  type AgentTeamScenarioCategory,
   type AgentTeamScenarioFilterCategory,
   type AgentTeamScenarioTemplate,
 } from './agent-teams-catalog.js'
+import {
+  buildMemorySynthesisPrompt,
+  notifyScenarioStateChanged,
+  serializeScenarioTemplatesForExport,
+  synthesizeScenarioTemplateFromMemory,
+} from './scenario-memory-synthesizer.js'
 
 const IMPORT_EXAMPLE_JSON = `{
   "id": "custom-release-audit",
@@ -45,7 +52,9 @@ export interface AgentTeamsCatalogSectionProps {
   readonly onSelectTemplate?: (template: AgentTeamScenarioTemplate) => void
   readonly extraSlotCards?: ReactNode
   readonly onLaunchTemplate?: (template: AgentTeamScenarioTemplate) => void
+  readonly onPinToHome?: (template: AgentTeamScenarioTemplate) => void
   readonly onCopyPrompt?: (template: AgentTeamScenarioTemplate, prompt: string) => Promise<boolean> | boolean | void
+  readonly onSynthesizeViaAgent?: (prompt: string) => void
   readonly onOpenMarket?: () => void
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null
 }
@@ -56,6 +65,7 @@ export interface AgentTeamScenarioDetailViewProps {
   readonly isPinned?: boolean
   readonly onBack: () => void
   readonly onTogglePin?: (templateId: string) => void
+  readonly onPinToHome?: (template: AgentTeamScenarioTemplate) => void
   readonly onLaunchTemplate?: (template: AgentTeamScenarioTemplate) => void
   readonly onCopyPrompt?: (template: AgentTeamScenarioTemplate, prompt: string) => Promise<boolean> | boolean | void
   readonly statusCardsSlot?: ReactNode
@@ -84,6 +94,7 @@ export function AgentTeamScenarioDetailView({
   isPinned = false,
   onBack,
   onTogglePin,
+  onPinToHome,
   onLaunchTemplate,
   onCopyPrompt,
   statusCardsSlot,
@@ -92,6 +103,7 @@ export function AgentTeamScenarioDetailView({
 }: AgentTeamScenarioDetailViewProps): ReactElement {
   const isZh = locale === 'zh'
   const [copied, setCopied] = useState(false)
+  const [homePinned, setHomePinned] = useState(false)
   const title = isZh ? template.titleZh : template.titleEn
   const summary = isZh ? template.summaryZh : template.summaryEn
   const deliverable = isZh ? template.deliverableZh : template.deliverableEn
@@ -171,6 +183,22 @@ export function AgentTeamScenarioDetailView({
             >
               {copied ? (isZh ? '已复制提示词' : 'Prompt Copied') : (isZh ? '复制提示词' : 'Copy Prompt')}
             </button>
+            {onPinToHome && (
+              <button
+                type="button"
+                className="xw-frosted-btn"
+                data-xw-scenario-pin-home={template.id}
+                onClick={() => {
+                  onPinToHome(template)
+                  setHomePinned(true)
+                  if (typeof window !== 'undefined') {
+                    window.setTimeout(() => setHomePinned(false), 1800)
+                  }
+                }}
+              >
+                {homePinned ? (isZh ? '已固定到首页' : 'Pinned to Home') : (isZh ? '固定到首页' : 'Pin to Home')}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -246,7 +274,9 @@ export function AgentTeamsCatalogSection({
   onSelectTemplate,
   extraSlotCards,
   onLaunchTemplate,
+  onPinToHome,
   onCopyPrompt,
+  onSynthesizeViaAgent,
   onOpenMarket,
   storage,
 }: AgentTeamsCatalogSectionProps): ReactElement {
@@ -260,6 +290,13 @@ export function AgentTeamsCatalogSection({
   const [importOpen, setImportOpen] = useState(false)
   const [importDraft, setImportDraft] = useState('')
   const [importError, setImportError] = useState<string | null>(null)
+  const [synthOpen, setSynthOpen] = useState(false)
+  const [synthTitle, setSynthTitle] = useState('')
+  const [synthCategory, setSynthCategory] = useState<'auto' | AgentTeamScenarioCategory>('auto')
+  const [synthMemoryText, setSynthMemoryText] = useState('')
+  const [synthError, setSynthError] = useState<string | null>(null)
+  const [exportCopied, setExportCopied] = useState(false)
+  const [homePinnedId, setHomePinnedId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const pinnedIds = controlledPinnedIds ?? internalPinnedIds
@@ -315,6 +352,7 @@ export function AgentTeamsCatalogSection({
     const nextCustom = Array.from(nextById.values())
     setCustomTemplates(nextCustom)
     writeCustomScenarioTemplates(nextCustom, storage)
+    notifyScenarioStateChanged('catalog')
     setImportError(null)
     setImportDraft('')
     setImportOpen(false)
@@ -324,6 +362,72 @@ export function AgentTeamsCatalogSection({
     const nextCustom = customTemplates.filter((item) => item.id !== templateId)
     setCustomTemplates(nextCustom)
     writeCustomScenarioTemplates(nextCustom, storage)
+    notifyScenarioStateChanged('catalog')
+  }
+
+  const handleExportCatalog = async (): Promise<void> => {
+    const jsonText = serializeScenarioTemplatesForExport(
+      customTemplates.length > 0 ? customTemplates : allTemplates,
+    )
+    const copiedOk = await copyTextToClipboard(jsonText)
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+      try {
+        const blob = new Blob([jsonText], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = 'xworkmate-agent-teams-scenarios.json'
+        anchor.click()
+        URL.revokeObjectURL(url)
+      } catch {
+        // Ignore download failures in minimal hosts/tests.
+      }
+    }
+    if (copiedOk || typeof window !== 'undefined') {
+      setExportCopied(true)
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => setExportCopied(false), 1800)
+      }
+    }
+  }
+
+  const handleSynthesizeLocal = (alsoPinHome: boolean): void => {
+    try {
+      const synthesized = synthesizeScenarioTemplateFromMemory({
+        memoryText: synthMemoryText,
+        ...(synthTitle.trim() ? { title: synthTitle.trim() } : {}),
+        ...(synthCategory !== 'auto' ? { category: synthCategory } : {}),
+        locale,
+      })
+      const nextById = new Map<string, AgentTeamScenarioTemplate>()
+      for (const existing of customTemplates) {
+        nextById.set(existing.id, existing)
+      }
+      nextById.set(synthesized.id, synthesized)
+      const nextCustom = Array.from(nextById.values())
+      setCustomTemplates(nextCustom)
+      writeCustomScenarioTemplates(nextCustom, storage)
+      notifyScenarioStateChanged('catalog')
+      if (alsoPinHome) {
+        onPinToHome?.(synthesized)
+      }
+      setSynthError(null)
+      setSynthTitle('')
+      setSynthMemoryText('')
+      setSynthOpen(false)
+    } catch (error) {
+      setSynthError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const handlePinHomeClick = (template: AgentTeamScenarioTemplate): void => {
+    onPinToHome?.(template)
+    setHomePinnedId(template.id)
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        setHomePinnedId((current) => (current === template.id ? null : current))
+      }, 1800)
+    }
   }
 
   const handleCopy = async (template: AgentTeamScenarioTemplate): Promise<void> => {
@@ -373,13 +477,36 @@ export function AgentTeamsCatalogSection({
           <button
             type="button"
             className="xw-chip-btn"
+            data-xw-scenario-synthesize-toggle="true"
+            onClick={() => {
+              setSynthOpen((open) => !open)
+              setImportOpen(false)
+              setSynthError(null)
+            }}
+          >
+            {isZh ? '✦ 从历史记忆总结' : '✦ From Memory'}
+          </button>
+          <button
+            type="button"
+            className="xw-chip-btn"
             data-xw-scenario-import-toggle="true"
             onClick={() => {
               setImportOpen((open) => !open)
+              setSynthOpen(false)
               setImportError(null)
             }}
           >
             {isZh ? '+ 导入 JSON 模板' : '+ Import JSON'}
+          </button>
+          <button
+            type="button"
+            className="xw-chip-btn"
+            data-xw-scenario-export="true"
+            onClick={() => {
+              void handleExportCatalog()
+            }}
+          >
+            {exportCopied ? (isZh ? '已导出 / 复制' : 'Exported') : (isZh ? '导出 JSON' : 'Export JSON')}
           </button>
           {onOpenMarket && (
             <button
@@ -426,6 +553,108 @@ export function AgentTeamsCatalogSection({
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
+
+      {synthOpen && (
+        <div className="xw-catalog-import-drawer" data-xw-scenario-synthesize-panel="true">
+          <div className="xw-catalog-import-help">
+            {isZh
+              ? '粘贴过往排障/发布/协作会话或 /deja 记忆摘录，本地直接沉淀为可复用场景模板；也可直接发起 /deja 会话提炼。'
+              : 'Paste past session notes or /deja memory snippets to synthesize a reusable scenario template locally, or launch a /deja session.'}
+          </div>
+          <div className="xw-catalog-synth-meta">
+            <input
+              type="text"
+              className="xw-catalog-search"
+              data-xw-scenario-synth-title="true"
+              value={synthTitle}
+              placeholder={isZh ? '模板名称（可选，留空自动提取）' : 'Template title (optional)'}
+              onChange={(event) => setSynthTitle(event.target.value)}
+            />
+            <select
+              className="xw-catalog-select"
+              data-xw-scenario-synth-category="true"
+              value={synthCategory}
+              onChange={(event) => setSynthCategory(event.target.value as 'auto' | AgentTeamScenarioCategory)}
+            >
+              <option value="auto">{isZh ? '自动识别分类' : 'Auto category'}</option>
+              {AGENT_TEAM_SCENARIO_CATEGORIES.filter(
+                (item): item is { id: AgentTeamScenarioCategory; labelZh: string; labelEn: string } =>
+                  item.id !== 'all' && item.id !== 'pinned',
+              ).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {isZh ? item.labelZh : item.labelEn}
+                </option>
+              ))}
+            </select>
+          </div>
+          <textarea
+            className="xw-catalog-import-textarea"
+            data-xw-scenario-synth-input="true"
+            rows={5}
+            value={synthMemoryText}
+            placeholder={
+              isZh
+                ? '例如：\n1. 先通过 Owl / Prometheus 核对过去 30 分钟错误率与 P99\n2. 在独立 worktree 中完成修复补丁与单测\n3. 发布生产前经过人工审批确认'
+                : 'Example:\n1. Inspect 30m error rate & P99 latency\n2. Fix in isolated worktree and run unit tests\n3. Require human gate before production deploy'
+            }
+            onChange={(event) => setSynthMemoryText(event.target.value)}
+          />
+          {synthError && (
+            <div className="xw-catalog-import-error" role="alert" data-xw-scenario-synth-error="true">
+              {synthError}
+            </div>
+          )}
+          <div className="xw-catalog-import-actions">
+            <button
+              type="button"
+              className="xw-scenario-btn-primary"
+              data-xw-scenario-synth-submit="true"
+              onClick={() => handleSynthesizeLocal(false)}
+            >
+              {isZh ? '生成并存入模板库' : 'Synthesize & Save'}
+            </button>
+            {onPinToHome && (
+              <button
+                type="button"
+                className="xw-chip-btn"
+                data-xw-scenario-synth-pin-home="true"
+                onClick={() => handleSynthesizeLocal(true)}
+              >
+                {isZh ? '生成并固定到首页' : 'Save & Pin to Home'}
+              </button>
+            )}
+            {onSynthesizeViaAgent && (
+              <button
+                type="button"
+                className="xw-chip-btn"
+                data-xw-scenario-synth-agent="true"
+                onClick={() => {
+                  onSynthesizeViaAgent(
+                    buildMemorySynthesisPrompt({
+                      topic: synthTitle,
+                      memorySnippet: synthMemoryText,
+                      locale,
+                    }),
+                  )
+                  setSynthOpen(false)
+                }}
+              >
+                {isZh ? '用 /deja 会话提炼' : 'Synthesize via /deja'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="xw-chip-btn"
+              onClick={() => {
+                setSynthOpen(false)
+                setSynthError(null)
+              }}
+            >
+              {isZh ? '取消' : 'Cancel'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {importOpen && (
         <div className="xw-catalog-import-drawer" data-xw-scenario-import-panel="true">
@@ -668,6 +897,21 @@ export function AgentTeamsCatalogSection({
                     >
                       {isCopied ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制提示词' : 'Copy Prompt')}
                     </button>
+                    {onPinToHome && (
+                      <button
+                        type="button"
+                        className="xw-frosted-btn"
+                        data-xw-scenario-pin-home={template.id}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          handlePinHomeClick(template)
+                        }}
+                      >
+                        {homePinnedId === template.id
+                          ? (isZh ? '已到首页' : 'On Home')
+                          : (isZh ? '固定到首页' : 'To Home')}
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
