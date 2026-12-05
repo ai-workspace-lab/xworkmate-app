@@ -8,6 +8,10 @@ import {
   synthesizeScenarioTemplateFromMemory,
 } from '@ai-workspace-lab/xworkmate-ui-layout'
 import {
+  inject as clientInject,
+  createHomeStarterHandlers,
+} from '../src/client.js'
+import {
   HomeHero,
   HomeSlotManagerDrawer,
   XWORKMATE_HOME_STARTER_CARDS,
@@ -212,5 +216,59 @@ describe('@ai-workspace-lab/xworkmate-ui-home', () => {
     )
     expect(drawerHtml).toContain('data-xw-home-memory-panel="true"')
     expect(drawerHtml).toContain('data-xw-home-mem-deja="true"')
+  })
+
+  it('wires Home client handlers to real DSH layout, sidebarRight, and uiWorkspace services', async () => {
+    expect(clientInject).toEqual(['slots', 'locale', 'layout'])
+
+    const selectPanel = vi.fn()
+    const openTab = vi.fn()
+    const betterOpenTab = vi.fn()
+    const startSession = vi.fn()
+    const setDraft = vi.fn()
+    const winOpen = vi.fn()
+    ;(globalThis as Record<string, unknown>).window = { open: winOpen }
+
+    const handlers = createHomeStarterHandlers({
+      layout: { selectPanel },
+      get: (name: string) => {
+        if (name === 'sidebarRight') return { openTab }
+        if (name === 'betterSidebar') return { openTab: betterOpenTab }
+        if (name === 'uiWorkspace') return { startSession }
+        return undefined
+      },
+    })
+
+    await dispatchStarterCardAction('agent-teams', handlers)
+    expect(selectPanel).toHaveBeenCalledWith('bot-team')
+
+    await dispatchStarterCardAction('chat-import', handlers)
+    expect(selectPanel).toHaveBeenCalledWith(null)
+    expect(openTab).toHaveBeenCalledWith('chat-import')
+    expect(betterOpenTab).not.toHaveBeenCalled()
+
+    await dispatchStarterCardAction('deja-recall', handlers)
+    expect(startSession).toHaveBeenCalledWith(undefined, {
+      prompt: '/deja ',
+      whenDraftExists: 'append',
+    })
+
+    await dispatchStarterCardAction('remote-desktop', handlers)
+    expect(winOpen).toHaveBeenCalledWith(
+      'https://ai-desktop.svc.plus/',
+      '_blank',
+      'noopener,noreferrer',
+    )
+
+    // When inputActions is available on an active dock, prefer uiWorkspace.startSession
+    // for append, and fall back cleanly to inputActions.setDraft when uiWorkspace is absent.
+    const fallbackHandlers = createHomeStarterHandlers(
+      {
+        get: (name: string) => (name === 'layout' ? { selectPanel } : undefined),
+      },
+      { setDraft },
+    )
+    await dispatchStarterCardAction('deja-recall', fallbackHandlers)
+    expect(setDraft).toHaveBeenCalledWith('/deja ')
   })
 })

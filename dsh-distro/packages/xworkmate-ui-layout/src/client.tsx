@@ -1008,8 +1008,23 @@ export function apply(ctx: CordisClientContext): void {
   }
 
   const openAgentTeams = (): void => {
-    const sidebarRight = ctx.get<{ openTab?: (kind: string) => void }>('sidebarRight')
-    sidebarRight?.openTab?.('agent-teams')
+    ctx.layout.selectPanel(null)
+    const tryOpen = (): boolean => {
+      const sidebarRight = ctx.get<{ openTab?: (kind: string) => void }>('sidebarRight')
+      if (typeof sidebarRight?.openTab !== 'function') return false
+      try {
+        sidebarRight.openTab('agent-teams')
+        return true
+      } catch (error) {
+        console.warn('[xworkmate-ui-layout] deferred openTab("agent-teams") retry:', error)
+        return false
+      }
+    }
+    if (!tryOpen() && typeof setTimeout === 'function') {
+      setTimeout(() => {
+        tryOpen()
+      }, 0)
+    }
   }
 
   const openMarket = (): void => {

@@ -18,6 +18,7 @@ import {
   CURATED_AGENT_TEAM_SCENARIOS,
   attachScenarioToTaskSession,
   mergeAgentTeamScenarios,
+  openExternalUrl,
   readAttachedScenario,
   readCustomScenarioTemplates,
   subscribeScenarioStateChanges,
@@ -29,6 +30,7 @@ import {
 import {
   HomeHero,
   dispatchStarterCardAction,
+  type StarterActionHandlers,
 } from './home-hero.js'
 import {
   getDefaultHomeSlots,
@@ -42,7 +44,16 @@ import {
 
 export * from './index.js'
 
-interface HomeClientContext {
+interface LayoutServiceLike {
+  selectPanel(panelId: string | null): void
+  openRightbar?(track: boolean, fullscreen: boolean): void
+}
+
+interface InputActionsLike {
+  setDraft?(text: string): void
+}
+
+export interface HomeClientContext {
   slots: {
     inject(slotName: string, factory: () => () => void): () => void
     register(options: Record<string, unknown>, component: (props: any) => ReactElement | null): () => void
@@ -51,12 +62,81 @@ interface HomeClientContext {
     subscribe(listener: () => void): () => void
     getSnapshot(): { active: string }
   }
-  layout?: {
-    selectPanel(panelId: string | null): void
-    openRightbar(track: boolean, fullscreen: boolean): void
-  }
+  layout?: LayoutServiceLike
   get<T = unknown>(name: string): T | undefined
   effect(fn: () => (() => void) | void, label?: string): void
+}
+
+export function insertPromptIntoTaskSession(
+  ctx: Pick<HomeClientContext, 'layout' | 'get'>,
+  prompt: string,
+  whenDraftExists: 'append' | 'replace' = 'append',
+  inputActions?: InputActionsLike,
+): void {
+  const layout = ctx.layout ?? ctx.get<LayoutServiceLike>('layout')
+  layout?.selectPanel?.(null)
+
+  const uiWorkspace = ctx.get<{
+    startSession?: (id?: string, opts?: { prompt?: string; whenDraftExists?: 'replace' | 'append' | 'keep' }) => void
+  }>('uiWorkspace')
+
+  if (whenDraftExists === 'replace' && typeof inputActions?.setDraft === 'function') {
+    inputActions.setDraft(prompt)
+    return
+  }
+  if (typeof uiWorkspace?.startSession === 'function') {
+    uiWorkspace.startSession(undefined, { prompt, whenDraftExists })
+    return
+  }
+  if (typeof inputActions?.setDraft === 'function') {
+    inputActions.setDraft(prompt)
+    return
+  }
+  const uiConversation = ctx.get<{ setDraft?: (text: string) => void }>('uiConversation')
+  uiConversation?.setDraft?.(prompt)
+}
+
+export function createHomeStarterHandlers(
+  ctx: Pick<HomeClientContext, 'layout' | 'get'>,
+  inputActions?: InputActionsLike,
+): StarterActionHandlers {
+  const resolveLayout = (): LayoutServiceLike | undefined => ctx.layout ?? ctx.get<LayoutServiceLike>('layout')
+
+  return {
+    openChatImport: () => {
+      const layout = resolveLayout()
+      layout?.selectPanel?.(null)
+
+      const sidebarRight = ctx.get<{ openTab?: (kind: string) => void }>('sidebarRight')
+      if (typeof sidebarRight?.openTab === 'function') {
+        try {
+          sidebarRight.openTab('chat-import')
+          return
+        } catch (error) {
+          console.warn('[xworkmate-ui-home] sidebarRight.openTab("chat-import") failed:', error)
+        }
+      }
+
+      if (typeof document !== 'undefined') {
+        const trigger = document.querySelector<HTMLButtonElement>(
+          'button[title*="导入会话"], button[aria-label*="导入会话"], button[title*="Import"], button[aria-label*="Import"]',
+        )
+        if (trigger && typeof trigger.click === 'function') {
+          trigger.click()
+          return
+        }
+      }
+
+      layout?.openRightbar?.(true, false)
+    },
+    insertComposerCommand: (command) => {
+      insertPromptIntoTaskSession(ctx, command, 'append', inputActions)
+    },
+    openBotTeamPanel: (panelId) => {
+      resolveLayout()?.selectPanel(panelId)
+    },
+    openRemoteUrl: (url) => openExternalUrl(url),
+  }
 }
 
 const HOME_INJECTED_CSS = `
@@ -347,7 +427,13 @@ function slotCardToTemplate(slot: HomeSlotCard): AgentTeamScenarioTemplate {
   }
 }
 
-function ConnectedHomeHero({ ctx }: { ctx: HomeClientContext }): ReactElement {
+function ConnectedHomeHero({
+  ctx,
+  inputActions,
+}: {
+  ctx: HomeClientContext
+  inputActions?: InputActionsLike
+}): ReactElement {
   const locale = useSyncExternalStore(
     (listener) => ctx.locale.subscribe(listener),
     () => ctx.locale.getSnapshot().active,
@@ -386,21 +472,13 @@ function ConnectedHomeHero({ ctx }: { ctx: HomeClientContext }): ReactElement {
   )
 
   const attachTemplate = (template: AgentTeamScenarioTemplate): void => {
-    const uiWorkspace = ctx.get<{
-      startSession?: (id?: string, opts?: { prompt?: string; whenDraftExists?: 'replace' | 'append' | 'keep' }) => void
-    }>('uiWorkspace')
-    const uiConversation = ctx.get<{ setDraft?: (text: string) => void }>('uiConversation')
-
     const outcome = attachScenarioToTaskSession(
       template,
       {
-        startSessionWithPrompt: uiWorkspace?.startSession
-          ? (prompt, whenDraftExists = 'append') => uiWorkspace.startSession?.(undefined, { prompt, whenDraftExists })
-          : undefined,
-        setComposerDraft: uiConversation?.setDraft
-          ? (prompt) => uiConversation.setDraft?.(prompt)
-          : undefined,
-        selectConversationPanel: () => ctx.layout?.selectPanel(null),
+        startSessionWithPrompt: (prompt, whenDraftExists = 'append') => {
+          insertPromptIntoTaskSession(ctx, prompt, whenDraftExists, inputActions)
+        },
+        selectConversationPanel: () => (ctx.layout ?? ctx.get<LayoutServiceLike>('layout'))?.selectPanel(null),
       },
       resolvedLocale,
       { mode: 'append' },
@@ -410,27 +488,7 @@ function ConnectedHomeHero({ ctx }: { ctx: HomeClientContext }): ReactElement {
 
   const handleSlotClick = (slot: HomeSlotCard): void => {
     if (slot.kind === 'builtin' && slot.builtinCardId) {
-      void dispatchStarterCardAction(slot.builtinCardId, {
-        openChatImport: () => {
-          const betterSidebar = ctx.get<{ openTab?: (tab: { kind: string }) => void }>('betterSidebar')
-          const sidebarRight = ctx.get<{ openTab?: (kind: string) => void }>('sidebarRight')
-          if (betterSidebar?.openTab) {
-            betterSidebar.openTab({ kind: 'chat-import' })
-          } else {
-            sidebarRight?.openTab?.('chat-import')
-          }
-          ctx.layout?.openRightbar(true, false)
-        },
-        insertComposerCommand: (command) => {
-          const input = ctx.get<{ setDraft?: (text: string) => void }>('uiConversation')
-          input?.setDraft?.(command)
-        },
-        openBotTeamPanel: (panelId) => {
-          ctx.layout?.selectPanel(panelId)
-          const sidebarRight = ctx.get<{ openTab?: (kind: string) => void }>('sidebarRight')
-          sidebarRight?.openTab?.('agent-teams')
-        },
-      })
+      void dispatchStarterCardAction(slot.builtinCardId, createHomeStarterHandlers(ctx, inputActions))
       return
     }
 
@@ -442,16 +500,7 @@ function ConnectedHomeHero({ ctx }: { ctx: HomeClientContext }): ReactElement {
   }
 
   const dispatchMemoryPrompt = (prompt: string): void => {
-    const uiWorkspace = ctx.get<{
-      startSession?: (id?: string, opts?: { prompt?: string; whenDraftExists?: 'replace' | 'append' | 'keep' }) => void
-    }>('uiWorkspace')
-    const uiConversation = ctx.get<{ setDraft?: (text: string) => void }>('uiConversation')
-    if (uiWorkspace?.startSession) {
-      uiWorkspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
-    } else if (uiConversation?.setDraft) {
-      uiConversation.setDraft(prompt)
-    }
-    ctx.layout?.selectPanel(null)
+    insertPromptIntoTaskSession(ctx, prompt, 'append', inputActions)
   }
 
   const openManager = (tab: HomeManagerTab): void => {
@@ -585,7 +634,7 @@ function HomeFrame({ ctx, children, hero }: {
   )
 }
 
-export const inject = ['slots', 'locale']
+export const inject = ['slots', 'locale', 'layout']
 
 export function apply(ctx: HomeClientContext): void {
   if (typeof document !== 'undefined') {
@@ -611,7 +660,8 @@ export function apply(ctx: HomeClientContext): void {
   ctx.slots.inject('conversation.input.dock', () =>
     ctx.slots.register(
       { name: 'conversation.input.dock', id: 'xworkmate-home-hero', order: -100 },
-      () => createElement(ConnectedHomeHero, { ctx }),
+      (props?: { inputActions?: InputActionsLike }) =>
+        createElement(ConnectedHomeHero, { ctx, inputActions: props?.inputActions }),
     ),
   )
 }
