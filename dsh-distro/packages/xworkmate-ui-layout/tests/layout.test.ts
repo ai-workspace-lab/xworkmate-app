@@ -58,7 +58,8 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
     }
     apply(context)
     expect(slots.has('conversation.session.header.utilities')).toBe(false)
-    expect(slots.has('conversation.hero.frame')).toBe(true)
+    expect(slots.has('conversation.hero.frame')).toBe(false)
+    expect(slots.has('conversation.input.left')).toBe(true)
     expect(registered.some((opts) => opts.name === 'main' && opts.key === 'workbench')).toBe(false)
     expect(registered.some((opts) => opts.name === 'sidebar.panellist' && opts.id === 'workbench')).toBe(false)
     const botTeamMain = registered.find((opts) => opts.name === 'main' && opts.key === 'bot-team')
@@ -178,9 +179,25 @@ describe('@ai-workspace-lab/xworkmate-ui-layout', () => {
     expect(renderedWithProvidedPlugin).toContain('data-xw-scenario-plugin-source="@community/dsh-ext"')
     disposePluginTemplate()
 
-    const button = SessionTerminalButton({ ctx: context, sessionId: 'current-session' })!.props.children
+    const button = SessionTerminalButton({ ctx: context, sessionId: 'current-session' })!
+    expect(button.type).toBe('button')
+    expect(button.props['data-xw-session-terminal']).toBe(true)
+    expect(button.props.className).toBe('xw-session-terminal')
+    expect(button.props['aria-label']).toBe('会话终端')
     button.props.onClick()
     expect(openTab).toHaveBeenCalledWith({ type: 'terminal-bottom', target: 'bottom' }, { sessionId: 'current-session' })
+
+    expect(SessionTerminalButton({ ctx: context, sessionId: undefined })).toBeNull()
+
+    const leftSlot = registeredComponents.get('conversation.input.left:xworkmate-session-terminal')
+    expect(leftSlot).toBeDefined()
+    const slotElement = leftSlot!({ sessionId: 'slot-session-id' }) as ReactElement<{ ctx: typeof context; sessionId?: string }>
+    const slotRendered = renderToStaticMarkup(slotElement)
+    expect(slotRendered).toContain('data-xw-session-terminal')
+    expect(slotRendered).toContain('xw-session-terminal-label')
+    const slotButton = SessionTerminalButton(slotElement.props)!
+    slotButton.props.onClick()
+    expect(openTab).toHaveBeenCalledWith({ type: 'terminal-bottom', target: 'bottom' }, { sessionId: 'slot-session-id' })
   })
 
   it('defines the 4 XWorkmate primary nav items mapped to real DSH panels', () => {

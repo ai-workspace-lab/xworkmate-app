@@ -2,14 +2,11 @@
 import {
   createElement,
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { createPortal } from 'react-dom'
 import {
   CURATED_AGENT_TEAM_SCENARIOS,
   createAgentTeamScenarioCatalogRegistry,
@@ -684,22 +681,55 @@ body[data-ds-dark-theme] .xw-bot-team-panel {
   flex-shrink: 0;
 }
 [data-dsh-bottom-toggle] { display: none !important; }
-.xw-session-terminal-row { display: flex; justify-content: flex-end; padding-block: 3px; }
 .xw-session-terminal {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border: 1px solid var(--xw-border-subtle, #E4E8F0);
-  border-radius: 8px;
-  background: var(--xw-surface-primary, #FFF);
-  color: var(--xw-text-secondary, #667085);
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--dsw-radius-sm, 8px);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, var(--xw-text-secondary, #667085));
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
 }
-.xw-session-terminal:hover { background: var(--xw-hover-bg, #EAEEF6); }
-.xw-session-terminal:focus-visible { outline: 2px solid var(--xw-accent-primary, #0B57D0); }
+@media (hover: hover) {
+  .xw-session-terminal:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover, var(--xw-hover-bg, #EAEEF6));
+    color: var(--dsw-alias-label-primary, var(--xw-text-primary, #101828));
+  }
+}
+.xw-session-terminal:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--xw-accent-primary, #0B57D0)));
+}
+.xw-session-terminal-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.xw-session-terminal-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width: 460px) {
+  .xw-session-terminal {
+    padding: 0 7px;
+  }
+  .xw-session-terminal-label {
+    display: none;
+  }
+}
 [data-composer-card] button[aria-label='提交'],
 [data-composer-card] button[aria-label='Submit'] {
   background: var(--xw-accent-primary, #0B57D0);
@@ -923,67 +953,29 @@ interface TerminalSidebar {
   openTab(seed: { type: 'terminal-bottom'; target: 'bottom' }, scope: { sessionId: string }): void
 }
 
-export function SessionTerminalButton({ ctx, sessionId }: { ctx: CordisClientContext; sessionId: string }): ReactElement | null {
+export function SessionTerminalButton({ ctx, sessionId }: { ctx: CordisClientContext; sessionId?: string }): ReactElement | null {
   const sidebar = ctx.get<TerminalSidebar>('betterSidebar')
-  if (!sidebar?.getTab('terminal-bottom') || !sidebar.isTabEnabled('terminal-bottom') || !ctx.get('webTerminals')) return null
+  if (!sessionId || !sidebar?.getTab('terminal-bottom') || !sidebar.isTabEnabled('terminal-bottom') || !ctx.get('webTerminals')) return null
 
   return (
-    <div className="xw-session-terminal-row">
-      <button
-        type="button"
-        className="xw-session-terminal"
-        data-xw-session-terminal
-        onClick={() => sidebar.openTab({ type: 'terminal-bottom', target: 'bottom' }, { sessionId })}
-      >
+    <button
+      type="button"
+      className="xw-session-terminal"
+      data-xw-session-terminal
+      title="会话终端"
+      aria-label="会话终端"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => sidebar.openTab({ type: 'terminal-bottom', target: 'bottom' }, { sessionId })}
+    >
+      <span className="xw-session-terminal-icon" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <rect x="1.75" y="2.5" width="12.5" height="11" rx="2" />
           <path d="m4.5 6 2 2-2 2m4 0h3" />
         </svg>
-        会话终端
-      </button>
-    </div>
-  )
-}
-
-function SessionTerminalFrame({ ctx, children }: { ctx: CordisClientContext; children: ReactNode }): ReactElement {
-  const frame = useRef<HTMLDivElement>(null)
-  const [placement, setPlacement] = useState<{ node: HTMLDivElement; sessionId: string } | null>(null)
-
-  useLayoutEffect(() => {
-    const root = frame.current
-    const content = root?.closest('[data-conversation-content]')
-    if (!root || !content) return
-
-    const node = document.createElement('div')
-    const attach = () => {
-      const sessionId = content.getAttribute('data-conversation-session')
-      // DSH does not render the session-scoped Composer slot before model configuration.
-      const dock = root.querySelector('[data-composer-dock]')
-      if (!sessionId || !dock) {
-        node.remove()
-        setPlacement(null)
-        return
-      }
-      if (node.parentElement !== dock) dock.append(node)
-      setPlacement((current) => current?.sessionId === sessionId ? current : { node, sessionId })
-    }
-
-    const observer = new MutationObserver(attach)
-    observer.observe(root, { subtree: true, childList: true })
-    observer.observe(content, { attributes: true, attributeFilter: ['data-conversation-session'] })
-    attach()
-    return () => {
-      observer.disconnect()
-      node.remove()
-    }
-  }, [])
-
-  return (
-    <div ref={frame} style={{ display: 'contents' }}>
-      {children}
-      {placement && createPortal(<SessionTerminalButton ctx={ctx} sessionId={placement.sessionId} />, placement.node)}
-    </div>
+      </span>
+      <span className="xw-session-terminal-label">会话终端</span>
+    </button>
   )
 }
 
@@ -1102,10 +1094,10 @@ export function apply(ctx: CordisClientContext): void {
     ),
   )
 
-  ctx.slots.inject('conversation.hero.frame', () =>
+  ctx.slots.inject('conversation.input.left', () =>
     ctx.slots.register(
-      { name: 'conversation.hero.frame', id: 'xworkmate-session-terminal-frame' },
-      ({ children }: { children: ReactNode }) => createElement(SessionTerminalFrame, { ctx, children }),
+      { name: 'conversation.input.left', id: 'xworkmate-session-terminal', order: -10 },
+      ({ sessionId }: { sessionId?: string }) => createElement(SessionTerminalButton, { ctx, sessionId }),
     ),
   )
 }
