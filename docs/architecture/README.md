@@ -2,9 +2,17 @@
 
 ## 核心架构
 
+- [移动端内核与服务端 PTY 引擎 ADR（Flutter + DSH + Xconnect-one + `dsh-mobile-plugin` + Orca 风格）](./mobile-xconnect-pty-architecture-adr.md)
 - [分层架构总览](./xworkmate-layered-architecture.md)
 - [核心模块清单（2026-04-13）](./xworkmate-core-module-inventory-2026-04-13.md)
 - [统一路由架构](./unified-routing-architecture.md)
+
+## 跨仓库链路图（Chain Maps）
+
+- [任务执行链路](./chain-map-task-execution.md)
+- [产物生命周期链路](./chain-map-artifact-lifecycle.md)
+- [会话恢复与移动切换链路](./chain-map-session-recovery.md)
+- [分布式桥接与 Xconnect-one 叠加网拓扑](./chain-map-bridge-distributed.md)
 
 ## 桥接与运行时
 
@@ -40,15 +48,13 @@
 - [FFI & Rust](./public-api/ffi-and-rust.md)
 - [Symbol Inventory（自动生成）](./public-api/_generated/public-symbol-inventory.md)
 
-## 归档
+## 归档与已下线组件
 
-已过时的文档移至 [archive/](./archive/)。
-
-已归档的文档：
-
-- [Cloud Session Service 多设备架构（2026-03-30）](./archive/cloud-session-service-multi-device-architecture-2026-03-30.md) — 未实现的目标架构
-- [Stage4 Helper 归属映射（2026-03-28）](./archive/stage4-helper-ownership-20260328.md) — 一次性调研快照
-- [Assistant Thread Working Directory Flow](./archive/assistant-thread-working-directory-flow.md) — workspaceRef/workspaceRefKind/cwd 旧版流转
+- **已彻底移除（无向后兼容）**：OpenClaw 网关（`openclaw.svc.plus`）、`~/.openclaw/` 与 `openclaw-multi-session-plugins` 相关设计文档与回归用例已移除。
+- 已归档的历史文档移至 [archive/](./archive/)：
+  - [Cloud Session Service 多设备架构（2026-03-30）](./archive/cloud-session-service-multi-device-architecture-2026-03-30.md)
+  - [Stage4 Helper 归属映射（2026-03-28）](./archive/stage4-helper-ownership-20260328.md)
+  - [Assistant Thread Working Directory Flow](./archive/assistant-thread-working-directory-flow.md)
 
 ---
 

@@ -2,31 +2,31 @@
   "name": "xworkmate-distro-profile",
   "private": true,
   "dependencies": {
+    "@ai-workspace-lab/dsh-aistudio-cloud-provider": "workspace:*",
+    "@ai-workspace-lab/dsh-bridge-connector": "workspace:*",
+    "@ai-workspace-lab/dsh-browser-use-bundle": "workspace:*",
+    "@ai-workspace-lab/dsh-connectors": "workspace:*",
+    "@ai-workspace-lab/dsh-nvidia-cloud-provider": "workspace:*",
+    "@ai-workspace-lab/dsh-subagent-antigravity": "workspace:*",
+    "@ai-workspace-lab/dsh-xconnect-one": "workspace:*",
+    "@ai-workspace-lab/dsh-xworkmate-account": "workspace:*",
+    "@ai-workspace-lab/xworkmate-ui": "workspace:*",
     "@deepseek-ai/dsh": "0.2.2-rc.5",
     "@deepseek-ai/dsh-base": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-web-app": "0.2.2-rc.5",
-    "@ai-workspace-lab/dsh-svcplus-account": "workspace:*",
-    "@ai-workspace-lab/dsh-bridge-connector": "workspace:*",
-    "@ai-workspace-lab/dsh-xconnect-one": "workspace:*",
-    "@ai-workspace-lab/xworkmate-ui-brand": "workspace:*",
-    "@ai-workspace-lab/xworkmate-ui-layout": "workspace:*",
-    "@ai-workspace-lab/xworkmate-ui-home": "workspace:*",
-    "dshmarket": "1.85.1",
-    "@ai-workspace-lab/dsh-connectors": "workspace:*",
-    "@ai-workspace-lab/dsh-subagent-antigravity": "workspace:*",
     "@deepseek-ai/dsh-browser-use": "0.2.2-rc.5",
     "@deepseek-ai/dsh-cua-bundle": "0.2.2-rc.5",
     "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp": "0.2.2-rc.5",
     "@deepseek-ai/dsh-subagent-claude-code": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-web-app": "0.2.2-rc.5",
     "@goodandready/dsh-ollama-cloud-provider": "0.1.42",
-    "@ai-workspace-lab/dsh-nvidia-cloud-provider": "workspace:*",
     "@linxin666/dsh-client-ui-task-board": "0.4.22",
     "@nanmicoder/dsh-agent-teams": "0.1.31",
     "ds-harness-remote": "0.6.8",
     "dsh-better-sidebar": "0.33.0",
-    "@ai-workspace-lab/dsh-browser-use-bundle": "workspace:*",
     "dsh-chat-import": "0.26.9",
-    "dsh-deja": "0.25.2"
+    "dsh-deja": "0.25.2",
+    "dsh-mobile-plugin": "workspace:*",
+    "dshmarket": "1.85.1"
   },
   "dsh": {
     "profile": {
@@ -47,12 +47,13 @@
         "dsh-deja",
         "@linxin666/dsh-client-ui-task-board",
         "dshmarket",
-        "@ai-workspace-lab/dsh-svcplus-account",
+        "@ai-workspace-lab/dsh-xworkmate-account",
         "@ai-workspace-lab/dsh-bridge-connector",
         "@ai-workspace-lab/dsh-xconnect-one",
-        "@ai-workspace-lab/xworkmate-ui-brand",
-        "@ai-workspace-lab/xworkmate-ui-layout",
-        "@ai-workspace-lab/xworkmate-ui-home"
+        "dsh-mobile-plugin",
+        "@ai-workspace-lab/xworkmate-ui",
+        "@ai-workspace-lab/xworkmate-ui",
+        "@ai-workspace-lab/xworkmate-ui"
       ]
     }
   }

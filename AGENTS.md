@@ -5,19 +5,19 @@
 
 ## Cross-Repo Architecture Chain Maps
 
-When modifying code that crosses repo boundaries (app ↔ bridge ↔ OpenClaw ↔ plugins), consult the corresponding chain map first. Each map documents the full call flow, protocol boundaries, data structures, and known fragile points across all participating repositories.
+When modifying code that crosses repo boundaries (app ↔ bridge ↔ DSH ↔ Xconnect-one), consult the corresponding chain map first. Each map documents the full call flow, protocol boundaries, data structures, and known fragile points across all participating repositories.
 
 Required reading before modifying:
-- **Task execution**: [chain-map-task-execution.md](docs/architecture/chain-map-task-execution.md) — full path from `sendChatMessage()` through bridge routing, OpenClaw gateway, to plugin artifact export.
-- **Artifact lifecycle**: [chain-map-artifact-lifecycle.md](docs/architecture/chain-map-artifact-lifecycle.md) — prepare → execute → export → snapshot → download → sync. Documents the critical path gap where OpenClaw tools save to `~/.openclaw/media/` or `/tmp/` instead of `tasks/<session>/<run>/`.
-- **Session recovery**: [chain-map-session-recovery.md](docs/architecture/chain-map-session-recovery.md) — app restart, bridge restart, network interruption, gateway unreachable scenarios and their state machines.
-- **Bridge distributed**: [chain-map-bridge-distributed.md](docs/architecture/chain-map-bridge-distributed.md) — primary→edge forwarding topology, session stickiness, VPN transport, hop limits.
-- **Overview**: [cross-repo-call-analysis-2026-06-05.md](docs/architecture/cross-repo-call-analysis-2026-06-05.md) — complete cross-repo module relationship map, protocol boundaries, key data structures, and top-10 fragile points.
+- **Mobile + Xconnect-one + PTY ADR**: [mobile-xconnect-pty-architecture-adr.md](docs/architecture/mobile-xconnect-pty-architecture-adr.md) — canonical architecture fusing Flutter Thin Shell, DSH plugins, `dsh-xconnect-one`, `dsh-mobile-plugin` permission/API patterns, and Orca-inspired mobile UI + server-side PTY engine.
+- **Task execution**: [chain-map-task-execution.md](docs/architecture/chain-map-task-execution.md) — full path from Flutter Desktop/Mobile shell through Xconnect-one / `/acp/rpc` bridge routing, DSH Host plugins, and `dsh-pty-process-host`.
+- **Artifact lifecycle**: [chain-map-artifact-lifecycle.md](docs/architecture/chain-map-artifact-lifecycle.md) — prepare → execute → collect/diff → export → download → sync under task-scoped `tasks/<session>/<run>/`.
+- **Session recovery**: [chain-map-session-recovery.md](docs/architecture/chain-map-session-recovery.md) — app restart, bridge restart, mobile 5G/Wi-Fi/Xconnect-one handoff, and `after_seq` cursor replay state machines.
+- **Bridge distributed**: [chain-map-bridge-distributed.md](docs/architecture/chain-map-bridge-distributed.md) — primary→edge WireGuard forwarding and Xconnect-one Mobile ↔ Personal Host overlay topology, session stickiness, and hop limits.
 
 When any change touches the bridge protocol, artifact paths, session state, or routing/recovery logic:
 - Verify the change against each affected chain map.
 - If the change introduces a new call path, data field, or protocol behavior, update the corresponding chain map in the same PR.
-- Pay special attention to the artifact path gap: OpenClaw tools produce output in `~/.openclaw/media/` and `/tmp/openclaw/` but the export plugin only scans `tasks/<session>/<run>/`. Any feature that adds OpenClaw tool usage must ensure outputs land in the task-scoped directory.
+- OpenClaw (`openclaw.svc.plus`, `openclaw-multi-session-plugins`, `~/.openclaw/`) is decommissioned with no backward compatibility; do not reintroduce OpenClaw runtime paths, gateways, or compatibility shims.
 
 ## Default Task Mode
 

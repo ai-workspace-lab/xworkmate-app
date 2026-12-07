@@ -24,11 +24,19 @@ XWorkmate is an AI workspace distribution built around the **DeepSeek Harness (`
 - 远端 MCP & Cloud/DevOps 连接器：https://github.com/ai-workspace-lab/dsh-connectors
 - NVIDIA NIM 云模型插件：https://github.com/ai-workspace-lab/dsh-nvidia-cloud-provider
 - Antigravity ACP 子代理插件：https://github.com/ai-workspace-lab/dsh-subagent-antigravity
+- 移动端控制面与 XConnect Gateway 插件：https://github.com/ai-workspace-lab/dsh-mobile-plugin
 - 更多镜像插件组织主页：https://github.com/ai-workspace-lab
 
 ## 📚 完整架构与踩坑参考文档（6 篇）
 
 - XWorkmate DSH 发行版工程参考全集：https://github.com/ai-workspace-services/knowledge/tree/main/docs/reference/xworkmate-dsh-distro
+
+## 🤖 在上游 DeepSeek App 中复现（公共 Skill）
+
+如需在不修改 `@deepseek-ai/*` 内核的前提下，将 XWorkmate 发行版（v1.2.0）的全部 23 个插件、`compatibility.json` 与 `cordis.patch.yml` 定制一键复现到上游 DeepSeek Harness（DSH）profile，可直接调用本仓库公共 Skill：
+
+- **Skill 文件**：[`xworkmate-dsh-distro-setup`](./.agents/skills/xworkmate-dsh-distro-setup/SKILL.md)
+- **适用客户端**：DeepSeek App（DSH）、Antigravity App、Codex App、Claude Code（克隆仓库后自动发现 `.agents/skills/xworkmate-dsh-distro-setup/SKILL.md`，或直接 C+V 其正文内容执行全链路安装与验收）。
 
 ## Architecture
 
@@ -42,7 +50,7 @@ XWorkmate separates the native desktop/mobile container from the AI workspace ru
 - **XWorkmate DSH Distribution (`dsh-distro/`)**:
   - Manifest-driven distribution defined in [`dsh-distro/distro.manifest.json`](./dsh-distro/distro.manifest.json) on top of DeepSeek Harness (`dsh@0.2.2-rc.5`).
   - **Distro Layer (`distroPlugins`)**: `dsh-svcplus-account` (unified account/auth via `accounts.svc.plus`), `dsh-bridge-connector` (`bridge.svc.plus`), `xworkmate-ui-brand`, `xworkmate-ui-layout`, and `xworkmate-ui-home`.
-  - **Built-in & Bundle Ecosystem (`defaultPlugins`)**: `dsh-xconnect-one` (zero-trust networking), `dsh-connectors` (remote MCP & Cloud/DevOps connectors), `dsh-nvidia-cloud-provider`, `dsh-ollama-cloud-provider`, `dsh-subagent-antigravity`, `dsh-subagent-claude-code`, `dsh-browser-use-bundle`, `dsh-cua-bundle`, `dsh-client-ui-task-board`, `dsh-agent-teams`, `ds-harness-remote`, `dsh-better-sidebar`, `dsh-chat-import`, `dsh-deja`, and `dsh-market`.
+  - **Built-in & Bundle Ecosystem (`defaultPlugins`)**: `dsh-xconnect-one` (zero-trust networking), `dsh-mobile-plugin` (Mobile API + XConnect Gateway adapter), `dsh-connectors` (remote MCP & Cloud/DevOps connectors), `dsh-nvidia-cloud-provider`, `dsh-ollama-cloud-provider`, `dsh-subagent-antigravity`, `dsh-subagent-claude-code`, `dsh-browser-use-bundle`, `dsh-cua-bundle`, `dsh-client-ui-task-board`, `dsh-agent-teams`, `ds-harness-remote`, `dsh-better-sidebar`, `dsh-chat-import`, `dsh-deja`, and `dsh-market`.
 
 See [docs/architecture/](./docs/architecture/) for additional architecture and protocol documentation.
 
@@ -138,6 +146,7 @@ The iOS project includes a CocoaPods fallback for plugins that do not yet use Sw
 ## Learn More
 
 - [DSH Distribution Manifest](./dsh-distro/distro.manifest.json)
+- [XWorkmate DSH Distro Setup Skill](./.agents/skills/xworkmate-dsh-distro-setup/SKILL.md)
 - [Architecture Overview](./docs/architecture/README.md)
 - [Core Integration Test Cases](./docs/cases/README.md)
 - [Cross-Repo Task State Workflow](./docs/architecture/cross-repo-task-state-workflow.md)

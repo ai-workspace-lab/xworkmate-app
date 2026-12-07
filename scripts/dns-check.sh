@@ -27,7 +27,7 @@ fi
 DEFAULT_DOMAINS=(
   "xworkmate-bridge.svc.plus"
   "accounts.svc.plus"
-  "openclaw.svc.plus"
+  "xworkmate-bridge.svc.plus"
 )
 
 UPSTREAM_DNS="8.8.8.8"

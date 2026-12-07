@@ -2,7 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import {
   SvcPlusAccountService,
   SvcPlusCredentialStore,
-} from '@ai-workspace-lab/dsh-svcplus-account'
+} from '@ai-workspace-lab/dsh-xworkmate-account'
 import { describe, expect, it, vi } from 'vitest'
 import {
   BridgeConnectorService,
