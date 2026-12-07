@@ -1,0 +1,57 @@
+{
+  "id": "flutter-fastforge-distribution",
+  "category": "engineering",
+  "badgeZh": "五端发布",
+  "badgeEn": "5-Platform Release",
+  "titleZh": "Flutter 五端统一打包、签名与 Distribution 分发",
+  "titleEn": "Flutter 5-Platform Build, Signing & Distribution",
+  "summaryZh": "基于 Fastforge 与 distribution 控制面，编排本地 macOS 与远程 Linux/Windows 节点，完成五端构建、签名、多渠道发布与目录对账。",
+  "summaryEn": "Orchestrate local macOS and remote Linux/Windows hosts with Fastforge and the distribution control plane for 5-platform builds, signing, multi-channel publishing, and catalog reconciliation.",
+  "deliverableZh": "五端签名产物与 SHA256 清单 + 商店/直链发布状态 + distribution 对账 PR 与验收报告",
+  "deliverableEn": "Signed 5-Platform Artifacts & SHA256 Manifest + Store/CDN Publish Status + distribution PR & Verification Report",
+  "hasHumanGate": true,
+  "coverImageUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNDI2Ij48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzBGMTcyQSIvPjxzdG9wIG9mZnNldD0iNTAlIiBzdG9wLWNvbG9yPSIjMUUxQjRCIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDgyRjQ5Ii8+PC9saW5lYXJHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9Imdsb3cxIiBjeD0iMC41IiBjeT0iMC40IiByPSIwLjUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMzOEJERjgiIHN0b3Atb3BhY2l0eT0iMC42MiIvPjxzdG9wIG9mZnNldD0iNTUlIiBzdG9wLWNvbG9yPSIjNjM2NkYxIiBzdG9wLW9wYWNpdHk9IjAuMjQiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiM2MzY2RjEiIHN0b3Atb3BhY2l0eT0iMCIvPjwvcmFkaWFsR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJnbGFzcyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMC40MiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzM4QkRGOCIgc3RvcC1vcGFjaXR5PSIwLjEyIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9InJpbSIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNFMEYyRkUiIHN0b3Atb3BhY2l0eT0iMC45Ii8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjODE4Q0Y4IiBzdG9wLW9wYWNpdHk9IjAuMzUiLz48L2xpbmVhckdyYWRpZW50PjxmaWx0ZXIgaWQ9ImJsdXJTb2Z0Ij48ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSIyNCIvPjwvZmlsdGVyPjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjQyNiIgZmlsbD0idXJsKCNiZykiLz48ZWxsaXBzZSBjeD0iMzIwIiBjeT0iMTY1IiByeD0iMjUwIiByeT0iMTUwIiBmaWxsPSJ1cmwoI2dsb3cxKSIgZmlsdGVyPSJ1cmwoI2JsdXJTb2Z0KSIvPjxnIHN0cm9rZT0iIzdERDNGQyIgc3Ryb2tlLW9wYWNpdHk9IjAuNDUiIHN0cm9rZS13aWR0aD0iMS42Ij48bGluZSB4MT0iMzIwIiB5MT0iMTY4IiB4Mj0iMTQ1IiB5Mj0iMTA1Ii8+PGxpbmUgeDE9IjMyMCIgeTE9IjE2OCIgeDI9IjQ5NSIgeTI9IjEwNSIvPjxsaW5lIHgxPSIzMjAiIHkxPSIxNjgiIHgyPSIxMjAiIHkyPSIyMTUiLz48bGluZSB4MT0iMzIwIiB5MT0iMTY4IiB4Mj0iNTIwIiB5Mj0iMjE1Ii8+PGxpbmUgeDE9IjMyMCIgeTE9IjE2OCIgeDI9IjMyMCIgeTI9Ijc2Ii8+PC9nPjxjaXJjbGUgY3g9IjMyMCIgY3k9IjE2OCIgcj0iOTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW0pIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWRhc2hhcnJheT0iNiA2IiBvcGFjaXR5PSIwLjciLz48cG9seWdvbiBwb2ludHM9IjMyMCwxMjIgMzYyLDE0NiAzNjIsMTkwIDMyMCwyMTQgMjc4LDE5MCAyNzgsMTQ2IiBmaWxsPSJ1cmwoI2dsYXNzKSIgc3Ryb2tlPSJ1cmwoI3JpbSkiIHN0cm9rZS13aWR0aD0iMi4yIi8+PHBvbHlnb24gcG9pbnRzPSIzMjAsMTQ0IDM0MiwxNjggMzIwLDE5MiAyOTgsMTY4IiBmaWxsPSIjMzhCREY4IiBmaWxsLW9wYWNpdHk9IjAuNzIiLz48cmVjdCB4PSIxMTgiIHk9Ijg2IiB3aWR0aD0iNTQiIGhlaWdodD0iMzYiIHJ4PSI4IiBmaWxsPSJ1cmwoI2dsYXNzKSIgc3Ryb2tlPSJ1cmwoI3JpbSkiIHN0cm9rZS13aWR0aD0iMS42Ii8+PHJlY3QgeD0iNDY4IiB5PSI4NiIgd2lkdGg9IjU0IiBoZWlnaHQ9IjM2IiByeD0iOCIgZmlsbD0idXJsKCNnbGFzcykiIHN0cm9rZT0idXJsKCNyaW0pIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxyZWN0IHg9Ijk0IiB5PSIxOTciIHdpZHRoPSI1MiIgaGVpZ2h0PSIzNiIgcng9IjgiIGZpbGw9InVybCgjZ2xhc3MpIiBzdHJva2U9InVybCgjcmltKSIgc3Ryb2tlLXdpZHRoPSIxLjYiLz48cmVjdCB4PSI0OTQiIHk9IjE5NyIgd2lkdGg9IjUyIiBoZWlnaHQ9IjM2IiByeD0iOCIgZmlsbD0idXJsKCNnbGFzcykiIHN0cm9rZT0idXJsKCNyaW0pIiBzdHJva2Utd2lkdGg9IjEuNiIvPjxyZWN0IHg9IjI5NCIgeT0iNTgiIHdpZHRoPSI1MiIgaGVpZ2h0PSIzNiIgcng9IjgiIGZpbGw9InVybCgjZ2xhc3MpIiBzdHJva2U9InVybCgjcmltKSIgc3Ryb2tlLXdpZHRoPSIxLjYiLz48cmVjdCB4PSIwIiB5PSIyNzUiIHdpZHRoPSI2NDAiIGhlaWdodD0iMTUxIiBmaWxsPSIjMDYwRTFGIiBmaWxsLW9wYWNpdHk9IjAuNjIiLz48L3N2Zz4=",
+  "roles": [
+    {
+      "id": "apple-builder",
+      "labelZh": "Apple-Builder (本地 Mac 构建签名)",
+      "labelEn": "Apple-Builder (macOS/iOS)"
+    },
+    {
+      "id": "linux-android-builder",
+      "labelZh": "Linux-Android-Builder (远程 Linux/Android)",
+      "labelEn": "Linux-Android-Builder (Remote)"
+    },
+    {
+      "id": "windows-builder",
+      "labelZh": "Windows-Builder (远程 Windows 构建签名)",
+      "labelEn": "Windows-Builder (Remote)"
+    },
+    {
+      "id": "distribution-publisher",
+      "labelZh": "Distribution-Publisher (发布与目录对账)",
+      "labelEn": "Distribution-Publisher (Catalog PR)"
+    }
+  ],
+  "recommendedPlugins": [
+    {
+      "id": "@nanmicoder/dsh-agent-teams",
+      "label": "AgentTeams",
+      "required": true
+    },
+    {
+      "id": "ds-harness-remote",
+      "label": "ds-harness-remote"
+    },
+    {
+      "id": "@ai-workspace-lab/dsh-connectors",
+      "label": "dsh-connectors"
+    },
+    {
+      "id": "dsh-deja",
+      "label": "dsh-deja"
+    }
+  ],
+  "promptZh": "# XWorkmate Harness Workflow: Flutter 五端统一打包、签名与 Distribution 分发\n\n## 1. 角色与目标\n你是 XWorkmate 的跨平台发布编排 Agent。请基于 Fastforge（github.com/fastforgedev/fastforge，Rust 单二进制 CLI）与分发控制面（https://github.com/ai-workspace-lab/distribution），在本地主机（macOS）+ 远程主机（Linux / Windows）协同环境下，完成 Flutter 应用的五端统一构建、签名、多渠道发布与分发目录对账。\n\n## 2. 输入参数（执行前确认）\n- 应用仓库：<app_repo>（如 ai-workspace-xstream/xconnect-app）\n- 目标版本与 Build：version: <x.y.z>, build: <N>, tag: v<x.y.z>\n- 目标平台：macos、ios、android、windows、linux（可全选或按需裁剪）\n- 发布渠道：github（GitHub Releases）、appstore（TestFlight / App Store）、googleplay（Google Play）、s3 / r2（对象存储）\n- 节点分工：本地 Mac 负责 macos（dmg/pkg/zip）与 ios（ipa）构建/签名/公证/上传；远程 Linux 负责 linux（appimage/deb/rpm/flatpak）与 android（apk/aab）构建/签名/上传；远程 Windows 负责 windows（exe/msix/zip）构建与代码签名。\n\n## 3. 执行闭环（Harness Phases）\n- Phase 1（契约与环境预检）：核对 pubspec.yaml 的 version: <x.y.z>+<N> 与各端原生配置一致；检查各节点 fastforge --version 及对应工具链；校验签名与发布凭据均经环境变量或 Vault/Keychain 注入，严禁写入仓库或明文输出到日志。\n- Phase 2（Fastforge 五端统一打包与签名）：在对应 OS 节点并行执行 fastforge package（macos: dmg,pkg,zip；ios: ipa；android: apk,aab；windows: exe,msix,zip；linux: appimage,deb,rpm），记录各端产物路径、文件名与 sha256 校验和。\n- Phase 3（多渠道发布）：按需执行 fastforge publish 推送至商店渠道（App Store / TestFlight、Google Play）与直链/镜像渠道（S3 / Cloudflare R2、GitHub Releases --target github，不依赖 GitHub Actions 构建队列）。\n- Phase 4（同步 ai-workspace-lab/distribution）：从 origin/main 创建分支（chore/release-<app>-v<x.y.z>-b<N>），更新 catalog/ 版本元数据与产物清单（版本、build、URL、SHA256、发布时间、渠道状态），运行仓库自带校验，提交 PR 并等待 CI 与人工确认后合并触发部署对账。\n- Phase 5（发布后验收与归档）：抽检各端公开下载链接 HTTP 状态码（200/302）与文件 sha256 一致性，输出结构化发布报告（版本/Tag、五端产物与 SHA256、商店上传状态、distribution PR 链接、异常与回滚说明）。\n\n## 4. 安全与工程红线\n- 最小权限与脱敏：任何日志、PR 描述、发布报告中不得包含私钥、Keystore 密码、App Store Connect API Key 或 Bearer Token。\n- 不可变发布：同一 tag 与 build 对应唯一产物 digest；若某端构建失败，修复后递增 build 号重新发布，禁止覆盖已公开的同号产物。\n- 失败即停：任一端签名校验失败或 distribution 校验不通过时，立即阻断下游推广并保留现场日志。",
+  "promptEn": "# XWorkmate Harness Workflow: Flutter 5-Platform Build, Signing & Distribution\n\n## 1. Role & Goal\nAct as the XWorkmate cross-platform release orchestrator. Using Fastforge (github.com/fastforgedev/fastforge, single-binary Rust CLI) and the distribution control plane (https://github.com/ai-workspace-lab/distribution), coordinate local macOS and remote Linux/Windows hosts to build, sign, publish, and reconcile a 5-platform Flutter release.\n\n## 2. Input Parameters (Confirm Before Execution)\n- App repository: <app_repo> (e.g. ai-workspace-xstream/xconnect-app)\n- Target version & build: version: <x.y.z>, build: <N>, tag: v<x.y.z>\n- Target platforms: macos, ios, android, windows, linux (all or subset)\n- Publish channels: github (GitHub Releases), appstore (TestFlight / App Store), googleplay (Google Play), s3 / r2 (object storage)\n- Host allocation: Local macOS handles macos (dmg/pkg/zip) & ios (ipa) build, Apple signing, notarization, and App Store/TestFlight upload; Remote Linux handles linux (appimage/deb/rpm/flatpak) & android (apk/aab) build, signing, and Google Play upload; Remote Windows handles windows (exe/msix/zip) build and code signing.\n\n## 3. Harness Phases\n- Phase 1 (Contract & Preflight): verify pubspec.yaml version <x.y.z>+<N> matches native configs; verify fastforge --version and OS toolchains on every host; ensure all signing/publish credentials come from env vars or Vault/Keychain (never committed or logged).\n- Phase 2 (Unified 5-Platform Packaging & Signing): run fastforge package in parallel across OS hosts and record artifact paths, filenames, and sha256 digests.\n- Phase 3 (Multi-Channel Publishing): run fastforge publish for store channels (App Store / TestFlight, Google Play) and direct/mirror channels (S3 / Cloudflare R2, GitHub Releases --target github without relying on GitHub Actions build queues).\n- Phase 4 (Sync ai-workspace-lab/distribution): branch from origin/main (chore/release-<app>-v<x.y.z>-b<N>), update catalog/ metadata and artifact manifests (version, build, URLs, SHA256, timestamp, channel status), run repo validation checks, open a PR, and pause for CI + human approval before merge and reconciliation.\n- Phase 5 (Post-Release Verification & Archival): probe public download URLs for HTTP 200/302 and SHA256 parity, then emit a structured release report (version/tag, artifact manifest & SHA256, store status, distribution PR URL, anomalies & rollback notes).\n\n## 4. Security & Engineering Guardrails\n- Least privilege & redaction: never leak private keys, keystore passwords, App Store Connect API keys, or bearer tokens in logs, PR descriptions, or reports.\n- Immutable releases: each tag+build maps to a unique digest; if any platform fails, fix and bump the build number instead of overwriting published artifacts.\n- Fail-fast: halt downstream promotion immediately and preserve diagnostic logs on any signing or distribution validation failure."
+}
