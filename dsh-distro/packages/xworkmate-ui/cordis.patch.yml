@@ -1,0 +1,11 @@
+# Mount XWorkmate × DeepSeek Harness empty-state home hero & starter cards.
+- insert:
+    - id: xworkmate-ui
+      name: '@ai-workspace-lab/xworkmate-ui'
+      config:
+        aiDesktopUrl: https://ai-desktop.svc.plus
+        starterPlugins:
+          - dsh-chat-import
+          - dsh-deja
+          - '@nanmicoder/dsh-agent-teams'
+          - ds-harness-remote

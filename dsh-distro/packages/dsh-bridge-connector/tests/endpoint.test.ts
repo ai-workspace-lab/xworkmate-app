@@ -1,4 +1,4 @@
-import { ServiceUrlValidationError } from '@ai-workspace-lab/dsh-svcplus-account'
+import { ServiceUrlValidationError } from '@ai-workspace-lab/dsh-xworkmate-account'
 import { describe, expect, it } from 'vitest'
 import {
   BridgeEndpointError,

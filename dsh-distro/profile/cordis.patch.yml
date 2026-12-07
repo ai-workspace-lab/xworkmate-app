@@ -19,7 +19,7 @@
   disabled: true
 
 # Disable upstream DeepSeek account notification card whose client plugin injects
-# `accountUi` (provided by ui-settings-account, which dsh-svcplus-account disables).
+# `accountUi` (provided by ui-settings-account, which dsh-xworkmate-account disables).
 - id: ui-account-notifications
   disabled: true
 

@@ -13,7 +13,7 @@
     "profileName": "xworkmate-distro"
   },
   "auth": {
-    "provider": "@ai-workspace-lab/dsh-svcplus-account",
+    "provider": "@ai-workspace-lab/dsh-xworkmate-account",
     "baseUrl": "https://accounts.svc.plus"
   },
   "remoteServices": {
@@ -40,7 +40,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "dsh-mobile-plugin",
@@ -53,7 +57,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "dshmarket",
@@ -66,7 +74,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@ai-workspace-lab/dsh-connectors",
@@ -79,7 +91,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@ai-workspace-lab/dsh-subagent-antigravity",
@@ -92,7 +108,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@deepseek-ai/dsh-browser-use",
@@ -106,7 +126,11 @@
       "removable": false,
       "bundleLayer": false,
       "mountedBy": "@ai-workspace-lab/dsh-browser-use-bundle",
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@deepseek-ai/dsh-cua-bundle",
@@ -119,7 +143,9 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin"]
+      "platforms": [
+        "darwin"
+      ]
     },
     {
       "name": "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp",
@@ -133,7 +159,11 @@
       "removable": false,
       "bundleLayer": false,
       "mountedBy": "@ai-workspace-lab/dsh-browser-use-bundle",
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@deepseek-ai/dsh-subagent-claude-code",
@@ -146,7 +176,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@goodandready/dsh-ollama-cloud-provider",
@@ -159,7 +193,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@ai-workspace-lab/dsh-nvidia-cloud-provider",
@@ -173,7 +211,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@linxin666/dsh-client-ui-task-board",
@@ -186,7 +228,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@nanmicoder/dsh-agent-teams",
@@ -199,7 +245,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "ds-harness-remote",
@@ -212,7 +262,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "dsh-better-sidebar",
@@ -225,7 +279,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "@ai-workspace-lab/dsh-browser-use-bundle",
@@ -239,7 +297,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "dsh-chat-import",
@@ -252,7 +314,11 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     },
     {
       "name": "dsh-deja",
@@ -265,14 +331,18 @@
       "userToggleable": true,
       "removable": false,
       "bundleLayer": true,
-      "platforms": ["darwin", "linux", "win32"]
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     }
   ],
   "distroPlugins": [
-    "@ai-workspace-lab/dsh-svcplus-account",
+    "@ai-workspace-lab/dsh-xworkmate-account",
     "@ai-workspace-lab/dsh-bridge-connector",
-    "@ai-workspace-lab/xworkmate-ui-brand",
-    "@ai-workspace-lab/xworkmate-ui-layout",
-    "@ai-workspace-lab/xworkmate-ui-home"
+    "@ai-workspace-lab/xworkmate-ui",
+    "@ai-workspace-lab/xworkmate-ui",
+    "@ai-workspace-lab/xworkmate-ui"
   ]
 }

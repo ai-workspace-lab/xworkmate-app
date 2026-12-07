@@ -27,8 +27,8 @@ function createFakeRuntime(rootDir) {
   const runtimeDir = join(rootDir, 'dsh-runtime')
   const bundledProfileDir = join(runtimeDir, 'profile')
   const bundledNodeModules = join(bundledProfileDir, 'node_modules')
-  const pkgBrandDir = join(runtimeDir, 'packages', 'xworkmate-ui-brand')
-  const pkgAccountDir = join(runtimeDir, 'packages', 'dsh-svcplus-account')
+  const pkgBrandDir = join(runtimeDir, 'packages', 'xworkmate-ui')
+  const pkgAccountDir = join(runtimeDir, 'packages', 'dsh-xworkmate-account')
 
   mkdirSync(pkgBrandDir, { recursive: true })
   mkdirSync(pkgAccountDir, { recursive: true })
@@ -37,21 +37,21 @@ function createFakeRuntime(rootDir) {
 
   writeFileSync(
     join(pkgBrandDir, 'package.json'),
-    JSON.stringify({ name: '@ai-workspace-lab/xworkmate-ui-brand', version: '1.2.0' }, null, 2),
+    JSON.stringify({ name: '@ai-workspace-lab/xworkmate-ui', version: '1.2.0' }, null, 2),
   )
   writeFileSync(
     join(pkgAccountDir, 'package.json'),
-    JSON.stringify({ name: '@ai-workspace-lab/dsh-svcplus-account', version: '0.1.0' }, null, 2),
+    JSON.stringify({ name: '@ai-workspace-lab/dsh-xworkmate-account', version: '0.1.0' }, null, 2),
   )
 
   symlinkSync(
     pkgBrandDir,
-    join(bundledNodeModules, '@ai-workspace-lab', 'xworkmate-ui-brand'),
+    join(bundledNodeModules, '@ai-workspace-lab', 'xworkmate-ui'),
     'dir',
   )
   symlinkSync(
     pkgAccountDir,
-    join(bundledNodeModules, '@ai-workspace-lab', 'dsh-svcplus-account'),
+    join(bundledNodeModules, '@ai-workspace-lab', 'dsh-xworkmate-account'),
     'dir',
   )
 
@@ -63,14 +63,14 @@ function createFakeRuntime(rootDir) {
         private: true,
         dependencies: {
           '@deepseek-ai/dsh': '0.2.2-rc.5',
-          '@ai-workspace-lab/xworkmate-ui-brand': 'workspace:*',
-          '@ai-workspace-lab/dsh-svcplus-account': 'workspace:*',
+          '@ai-workspace-lab/xworkmate-ui': 'workspace:*',
+          '@ai-workspace-lab/dsh-xworkmate-account': 'workspace:*',
         },
         dsh: {
           profile: {
             bundles: [
-              '@ai-workspace-lab/xworkmate-ui-brand',
-              '@ai-workspace-lab/dsh-svcplus-account',
+              '@ai-workspace-lab/xworkmate-ui',
+              '@ai-workspace-lab/dsh-xworkmate-account',
             ],
           },
         },
@@ -125,11 +125,11 @@ test('syncProfilePackageJson rewrites workspace:* specs to link:<realpath> on fr
     const written = JSON.parse(readFileSync(targetPkgPath, 'utf8'))
     assert.equal(written.dependencies['@deepseek-ai/dsh'], '0.2.2-rc.5')
     assert.equal(
-      written.dependencies['@ai-workspace-lab/xworkmate-ui-brand'],
+      written.dependencies['@ai-workspace-lab/xworkmate-ui'],
       `link:${realpathSync(pkgBrandDir).replaceAll('\\', '/')}`,
     )
     assert.equal(
-      written.dependencies['@ai-workspace-lab/dsh-svcplus-account'],
+      written.dependencies['@ai-workspace-lab/dsh-xworkmate-account'],
       `link:${realpathSync(pkgAccountDir).replaceAll('\\', '/')}`,
     )
     for (const [name, spec] of Object.entries(written.dependencies)) {
@@ -160,14 +160,14 @@ test('syncProfilePackageJson preserves user plugins and refreshes bundled link p
           private: true,
           dependencies: {
             '@deepseek-ai/dsh': '0.2.2-rc.5',
-            '@ai-workspace-lab/xworkmate-ui-brand': 'workspace:*',
-            '@ai-workspace-lab/dsh-svcplus-account': 'link:/old/location/dsh-svcplus-account',
+            '@ai-workspace-lab/xworkmate-ui': 'workspace:*',
+            '@ai-workspace-lab/dsh-xworkmate-account': 'link:/old/location/dsh-xworkmate-account',
             'dsh-mobile-plugin': '0.5.159',
           },
           dsh: {
             profile: {
               bundles: [
-                '@ai-workspace-lab/xworkmate-ui-brand',
+                '@ai-workspace-lab/xworkmate-ui',
                 'dsh-mobile-plugin',
               ],
             },
@@ -187,15 +187,15 @@ test('syncProfilePackageJson preserves user plugins and refreshes bundled link p
     const written = JSON.parse(readFileSync(targetPkgPath, 'utf8'))
     assert.equal(written.dependencies['dsh-mobile-plugin'], '0.5.159')
     assert.equal(
-      written.dependencies['@ai-workspace-lab/xworkmate-ui-brand'],
+      written.dependencies['@ai-workspace-lab/xworkmate-ui'],
       `link:${realpathSync(pkgBrandDir).replaceAll('\\', '/')}`,
     )
     assert.equal(
-      written.dependencies['@ai-workspace-lab/dsh-svcplus-account'],
+      written.dependencies['@ai-workspace-lab/dsh-xworkmate-account'],
       `link:${realpathSync(pkgAccountDir).replaceAll('\\', '/')}`,
     )
     assert.ok(written.dsh.profile.bundles.includes('dsh-mobile-plugin'))
-    assert.ok(written.dsh.profile.bundles.includes('@ai-workspace-lab/dsh-svcplus-account'))
+    assert.ok(written.dsh.profile.bundles.includes('@ai-workspace-lab/dsh-xworkmate-account'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -252,7 +252,7 @@ test('ensureProfileBootReady prepares runnable profile without workspace:* speci
 
     const profileDir = ensureProfileBootReady(dshHome, 'xworkmate-distro', runtimeDir)
     const pkg = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
-    assert.ok(pkg.dependencies['@ai-workspace-lab/xworkmate-ui-brand'].startsWith('link:'))
+    assert.ok(pkg.dependencies['@ai-workspace-lab/xworkmate-ui'].startsWith('link:'))
     assert.ok(existsSync(join(profileDir, 'pnpm-workspace.yaml')))
   } finally {
     rmSync(root, { recursive: true, force: true })

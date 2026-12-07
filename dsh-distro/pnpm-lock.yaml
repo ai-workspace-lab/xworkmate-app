@@ -194,6 +194,18 @@ importers:
         specifier: 0.1.31
         version: 0.1.31(99560a4bf9f149020b4266b15902e7ee)
 
+  packages/dsh-aistudio-cloud-provider:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: ~4.1.0
+        version: 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
+      tsdown:
+        specifier: ^0.22.2
+        version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+
   packages/dsh-better-sidebar:
     dependencies:
       dsh-better-sidebar:
@@ -202,9 +214,9 @@ importers:
 
   packages/dsh-bridge-connector:
     dependencies:
-      '@ai-workspace-lab/dsh-svcplus-account':
+      '@ai-workspace-lab/dsh-xworkmate-account':
         specifier: workspace:*
-        version: link:../dsh-svcplus-account
+        version: link:../dsh-xworkmate-account
       '@deepseek-ai/schemastery':
         specifier: ~3.19.0
         version: 3.19.0
@@ -493,40 +505,6 @@ importers:
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(67b1dd2c6c7e8905a34a6b481850e4cb)
 
-  packages/dsh-svcplus-account:
-    dependencies:
-      '@deepseek-ai/schemastery':
-        specifier: ~3.19.0
-        version: 3.19.0
-    devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: ~4.1.0
-        version: 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
-      '@types/node':
-        specifier: ^22.15.0
-        version: 22.20.7
-      '@types/react':
-        specifier: ^18.3.12
-        version: 18.3.32
-      '@types/react-dom':
-        specifier: ^18.3.1
-        version: 18.3.7(@types/react@18.3.32)
-      react:
-        specifier: ^18.3.1
-        version: 18.3.1
-      react-dom:
-        specifier: ^18.3.1
-        version: 18.3.1(react@18.3.1)
-      tsdown:
-        specifier: ^0.22.2
-        version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: ^4.1.0
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
   packages/dsh-xconnect-one:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -561,19 +539,29 @@ importers:
         specifier: ^4.1.0
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/xworkmate-ui-brand:
+  packages/dsh-xworkmate-account:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: ~3.19.0
+        version: 3.19.0
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: ~4.1.0
         version: 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
       '@types/react':
-        specifier: ^18.3.1
+        specifier: ^18.3.12
         version: 18.3.32
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.32)
       react:
-        specifier: ^18.2.0
+        specifier: ^18.3.1
         version: 18.3.1
       react-dom:
-        specifier: ^18.2.0
+        specifier: ^18.3.1
         version: 18.3.1(react@18.3.1)
       tsdown:
         specifier: ^0.22.2
@@ -585,14 +573,7 @@ importers:
         specifier: ^4.1.0
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/xworkmate-ui-home:
-    dependencies:
-      '@ai-workspace-lab/xworkmate-ui-brand':
-        specifier: workspace:*
-        version: link:../xworkmate-ui-brand
-      '@ai-workspace-lab/xworkmate-ui-layout':
-        specifier: workspace:*
-        version: link:../xworkmate-ui-layout
+  packages/xworkmate-ui:
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: ~4.1.0
@@ -610,35 +591,7 @@ importers:
         specifier: ^0.22.2
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
       typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: ^4.1.0
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/xworkmate-ui-layout:
-    dependencies:
-      '@ai-workspace-lab/xworkmate-ui-brand':
-        specifier: workspace:*
-        version: link:../xworkmate-ui-brand
-    devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: ~4.1.0
-        version: 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
-      '@types/react':
-        specifier: ^18.3.1
-        version: 18.3.32
-      react:
-        specifier: ^18.2.0
-        version: 18.3.1
-      react-dom:
-        specifier: ^18.2.0
-        version: 18.3.1(react@18.3.1)
-      tsdown:
-        specifier: ^0.22.2
-        version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
-      typescript:
-        specifier: ^5.9.3
+        specifier: ^5.9.2
         version: 5.9.3
       vitest:
         specifier: ^4.1.0
@@ -646,6 +599,9 @@ importers:
 
   profile:
     dependencies:
+      '@ai-workspace-lab/dsh-aistudio-cloud-provider':
+        specifier: workspace:*
+        version: link:../packages/dsh-aistudio-cloud-provider
       '@ai-workspace-lab/dsh-bridge-connector':
         specifier: workspace:*
         version: link:../packages/dsh-bridge-connector
@@ -661,21 +617,15 @@ importers:
       '@ai-workspace-lab/dsh-subagent-antigravity':
         specifier: workspace:*
         version: link:../packages/dsh-subagent-antigravity
-      '@ai-workspace-lab/dsh-svcplus-account':
-        specifier: workspace:*
-        version: link:../packages/dsh-svcplus-account
       '@ai-workspace-lab/dsh-xconnect-one':
         specifier: workspace:*
         version: link:../packages/dsh-xconnect-one
-      '@ai-workspace-lab/xworkmate-ui-brand':
+      '@ai-workspace-lab/dsh-xworkmate-account':
         specifier: workspace:*
-        version: link:../packages/xworkmate-ui-brand
-      '@ai-workspace-lab/xworkmate-ui-home':
+        version: link:../packages/dsh-xworkmate-account
+      '@ai-workspace-lab/xworkmate-ui':
         specifier: workspace:*
-        version: link:../packages/xworkmate-ui-home
-      '@ai-workspace-lab/xworkmate-ui-layout':
-        specifier: workspace:*
-        version: link:../packages/xworkmate-ui-layout
+        version: link:../packages/xworkmate-ui
       '@deepseek-ai/dsh':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(dc4ef974c3333f953e17f91587fc5694)
@@ -10993,7 +10943,7 @@ snapshots:
       '@deepseek-ai/dsh-typert-protocol': 0.2.3-alpha.3(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.3-alpha.3(@deepseek-ai/cordis@4.1.0))
       '@deepseek-ai/dsh-util-values': 0.2.3-alpha.3(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/schemastery': 3.20.0-alpha.2
-      ws: 8.23.1
+      ws: 8.23.0
     transitivePeerDependencies:
       - '@deepseek-ai/dsh-error'
       - bufferutil
@@ -11007,7 +10957,7 @@ snapshots:
       '@deepseek-ai/dsh-typert-protocol': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)(@deepseek-ai/dsh-error@0.2.3-alpha.3(@deepseek-ai/cordis@4.1.0))
       '@deepseek-ai/dsh-util-values': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)
       '@deepseek-ai/schemastery': 3.20.0-alpha.2
-      ws: 8.23.1
+      ws: 8.23.0
     transitivePeerDependencies:
       - '@deepseek-ai/dsh-error'
       - bufferutil
@@ -14969,7 +14919,7 @@ snapshots:
       '@deepseek-ai/schemastery': 3.20.0-alpha.2
       open: 11.0.4
       serve-static: 2.2.1
-      ws: 8.23.1
+      ws: 8.23.0
     transitivePeerDependencies:
       - '@deepseek-ai/cordis-plugin-group'
       - '@deepseek-ai/cordis-plugin-include'
@@ -15026,7 +14976,7 @@ snapshots:
       '@deepseek-ai/dsh-typert-protocol': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)(@deepseek-ai/dsh-error@0.2.3-alpha.3(@deepseek-ai/cordis@4.1.0))
       '@deepseek-ai/dsh-util-values': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)
       undici: 8.12.4
-      ws: 8.23.1
+      ws: 8.23.0
       zod: 4.6.6
     transitivePeerDependencies:
       - bufferutil
@@ -15047,7 +14997,7 @@ snapshots:
       '@deepseek-ai/dsh-typert-protocol': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)(@deepseek-ai/dsh-error@0.2.3-alpha.3(@deepseek-ai/cordis@4.1.0))
       '@deepseek-ai/dsh-util-values': 0.2.3-alpha.3(@deepseek-ai/cordis@4.2.0-alpha.2)
       undici: 8.12.4
-      ws: 8.23.1
+      ws: 8.23.0
       zod: 4.6.6
     transitivePeerDependencies:
       - bufferutil

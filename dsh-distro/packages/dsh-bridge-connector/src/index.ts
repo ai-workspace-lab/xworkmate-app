@@ -4,7 +4,7 @@ import {
   redactSecrets,
   type ManagedBridgeAuth,
   type SvcPlusAccountService,
-} from '@ai-workspace-lab/dsh-svcplus-account'
+} from '@ai-workspace-lab/dsh-xworkmate-account'
 import { BridgeRpcClient, BridgeRpcError } from './bridge-client.js'
 import { resolveManagedBridgeRpcEndpoint } from './endpoint.js'
 import type {
@@ -184,7 +184,7 @@ export class BridgeConnectorService extends Service {
   }
 
   /**
-   * Establishes managed bridge readiness strictly from dsh-svcplus-account.
+   * Establishes managed bridge readiness strictly from dsh-xworkmate-account.
    * Refuses connection and stays disconnected if signed out or missing BRIDGE_AUTH_TOKEN.
    */
   async connect(options: { readonly verifyHealth?: boolean } = {}): Promise<BridgeConnectionState> {

@@ -15,7 +15,7 @@
 
 | Layer | Component | Responsibility |
 | --- | --- | --- |
-| Identity & Sync | `@ai-workspace-lab/dsh-svcplus-account` (`ctx.svcplusAccount`) + `accounts.svc.plus` | User sign-in, session token lifecycle, `GET /api/auth/xworkmate/profile/sync` credential delivery, Cordis lifecycle events (`svcplus-account/state-changed`, `svcplus-account/signed-out`, `svcplus-account/session-expired`), edge `forward_auth` verification |
+| Identity & Sync | `@ai-workspace-lab/dsh-xworkmate-account` (`ctx.svcplusAccount`) + `accounts.svc.plus` | User sign-in, session token lifecycle, `GET /api/auth/xworkmate/profile/sync` credential delivery, Cordis lifecycle events (`svcplus-account/state-changed`, `svcplus-account/signed-out`, `svcplus-account/session-expired`), edge `forward_auth` verification |
 | DSH Plugin | `@ai-workspace-lab/dsh-dbot-mausbot` (extends `ds-bot`) | Translates `ds-bot` team state/events into `mausbot.svc.plus` REST + WebSocket calls; enforces signed-out fail-closed state |
 | Edge Proxy | `mausbot.svc.plus` Caddy / Traefik | Enforces `accounts.svc.plus` auth boundary, strips spoofed `X-Account-*` headers, injects verified identity & `X-MausBot-Proxy-Token` |
 | Remote Runtime | `OpenMausBot` (`:3100` internal) | Owns remote bot roster, group-chat round scheduling, `@mention` delegation, memory, and tool-approval pauses |
@@ -31,7 +31,7 @@
 ```mermaid
 sequenceDiagram
     participant UI as "XWorkmate UI (Bot 团队)"
-    participant Auth as "dsh-svcplus-account"
+    participant Auth as "dsh-xworkmate-account"
     participant Plugin as "dsh-dbot-mausbot"
     participant Accounts as "accounts.svc.plus"
     participant Edge as "mausbot.svc.plus (Auth Proxy)"

@@ -42,13 +42,13 @@ description: >-
 2. `@ai-workspace-lab/dsh-nvidia-cloud-provider@0.1.39`（NVIDIA NIM 模型提供方 + Settings 卡片）
 3. `@ai-workspace-lab/dsh-subagent-antigravity@0.1.0`（Google Antigravity `agy` 无头子智能体）
 4. `@ai-workspace-lab/dsh-connectors@0.1.0`（Settings -> Connectors 远程 MCP 与云/DevOps 连接器）
-5. `@ai-workspace-lab/dsh-svcplus-account@0.1.0`（accounts.svc.plus 认证、TOTP MFA、凭据存储）
+5. `@ai-workspace-lab/dsh-xworkmate-account@0.1.0`（accounts.svc.plus 认证、TOTP MFA、凭据存储）
 6. `@ai-workspace-lab/dsh-bridge-connector@0.1.0`（统一 `/acp/rpc` 托管网桥连接器）
 7. `@ai-workspace-lab/dsh-xconnect-one@0.1.0`（XConnect-One 零信任组网远程连接）
 8. `@ai-workspace-lab/dsh-mobile-plugin@0.5.160`（本地目录名 `dsh-mobile-plugin`：**不要从 npm 装同名上游 WNLUO AI-HUB 版**；该版保留面板 UI，后端已替换为 XConnect Gateway `https://bridge.svc.plus/acp/rpc`）
-9. `@ai-workspace-lab/xworkmate-ui-brand@1.2.0`（XWorkmate 品牌 Logo、亮/暗色 `--dsw-*` 主题 Token、设置 → 关于页与 27 个引用组件的上游声明及 SPDX 协议）
-10. `@ai-workspace-lab/xworkmate-ui-layout@1.2.0`（左侧导航与 `Bot 团队` 场景目录、JSON 导入/导出、`/deja` 历史记忆总结模板、固定到首页、选择场景自动附加到任务会话，以及通过原生 `conversation.input.left` 插槽挂载在输入框左下工具栏「工作区内修改」右侧的「会话终端」快捷按钮，窄容器自动折叠为图标）
-11. `@ai-workspace-lab/xworkmate-ui-home@1.2.0`（挂载在输入框底部的可折叠、支持轮播的「✦ 灵感参考」模式面板：串联首页动态 4 槽位快捷卡与 `Bot 团队` 场景目录分页轮播，内置自动轮播/悬停暂停/分组标签/左右翻页/分页圆点与折叠状态持久化、原地替换/编辑自定义/导入导出/恢复默认与历史记忆总结模板抽屉，并在输入框上方按需显示「已附加场景」状态条 `AttachedScenarioBar`）
+9. `@ai-workspace-lab/xworkmate-ui@1.2.0`（XWorkmate 品牌 Logo、亮/暗色 `--dsw-*` 主题 Token、设置 → 关于页与 27 个引用组件的上游声明及 SPDX 协议）
+10. `@ai-workspace-lab/xworkmate-ui@1.2.0`（左侧导航与 `Bot 团队` 场景目录、JSON 导入/导出、`/deja` 历史记忆总结模板、固定到首页、选择场景自动附加到任务会话，以及通过原生 `conversation.input.left` 插槽挂载在输入框左下工具栏「工作区内修改」右侧的「会话终端」快捷按钮，窄容器自动折叠为图标）
+11. `@ai-workspace-lab/xworkmate-ui@1.2.0`（挂载在输入框底部的可折叠、支持轮播的「✦ 灵感参考」模式面板：串联首页动态 4 槽位快捷卡与 `Bot 团队` 场景目录分页轮播，内置自动轮播/悬停暂停/分组标签/左右翻页/分页圆点与折叠状态持久化、原地替换/编辑自定义/导入导出/恢复默认与历史记忆总结模板抽屉，并在输入框上方按需显示「已附加场景」状态条 `AttachedScenarioBar`）
 
 ---
 
@@ -80,7 +80,7 @@ description: >-
 - id: ui-sidebar-files
   disabled: true
 
-# 3. 停用依赖原生 DeepSeek 账号服务的通知卡片（因 dsh-svcplus-account 已替换原生账号层）
+# 3. 停用依赖原生 DeepSeek 账号服务的通知卡片（因 dsh-xworkmate-account 已替换原生账号层）
 - id: ui-account-notifications
   disabled: true
 
@@ -97,8 +97,8 @@ description: >-
 
 ### 3. 各定制插件的关键行为约定（已内置于各包 `cordis.patch.yml` 中，请确认生效）
 
-- **品牌替换**：`ui-brand-official` 被禁用，由 `xworkmate-ui-brand` 接管侧栏与首屏品牌、主题 Token 及设置页 `关于 (id: about)`。
-- **账号与网桥**：`deepseek-account` 与 `ui-settings-account` 被禁用，由 `dsh-svcplus-account`（`https://accounts.svc.plus`）与 `dsh-bridge-connector`（`/acp/rpc`，`autoConnect: false`）接管；未登录或缺失 `BRIDGE_AUTH_TOKEN` 时视为断开，不做静默回退。
+- **品牌替换**：`ui-brand-official` 被禁用，由 `xworkmate-ui` 接管侧栏与首屏品牌、主题 Token 及设置页 `关于 (id: about)`。
+- **账号与网桥**：`deepseek-account` 与 `ui-settings-account` 被禁用，由 `dsh-xworkmate-account`（`https://accounts.svc.plus`）与 `dsh-bridge-connector`（`/acp/rpc`，`autoConnect: false`）接管；未登录或缺失 `BRIDGE_AUTH_TOKEN` 时视为断开，不做静默回退。
 - **浏览器自动化互斥**：`dsh-browser-use-bundle` 默认启用 Playwright MCP（`headless: true`），禁用 Chrome DevTools MCP（两者互斥，同一时刻只开一个）。
 - **组网与移动控制台**：`dsh-xconnect-one` 默认启用（`controllerUrl: https://accounts.svc.plus`）；`dsh-mobile-plugin` 停用旧 AI-HUB / ZeroNews / Tailcat / Cloudflare 兜底，统一走 `https://bridge.svc.plus/acp/rpc`。
 - **输入框工具栏与灵感参考布局**：
