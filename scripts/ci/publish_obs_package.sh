@@ -37,6 +37,51 @@ fail_or_skip() {
   exit 0
 }
 
+
+ensure_project_repositories() {
+  # home projects start with no <repository> entries. Without at least one,
+  # osc can commit sources but OBS never schedules a build and
+  # download.opensuse.org stays empty.
+  local meta_file="$tmp_root/project-meta.xml"
+  local updated_file="$tmp_root/project-meta-updated.xml"
+  echo "==> [OBS] Ensuring build repositories on ${obs_project}..."
+  if ! osc -A "$obs_api_url" meta prj "$obs_project" > "$meta_file"; then
+    echo "==> [OBS] Could not read project meta for ${obs_project}." >&2
+    exit 1
+  fi
+  if grep -q '<repository ' "$meta_file"; then
+    echo "==> [OBS] Project already declares repositories; leaving them unchanged."
+    return 0
+  fi
+
+  python3 - "$meta_file" "$updated_file" <<'PY'
+import pathlib
+import sys
+import xml.etree.ElementTree as ET
+
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+root = ET.fromstring(src.read_text(encoding="utf-8"))
+if root.tag != "project":
+    raise SystemExit(f"unexpected project meta root: {root.tag}")
+
+repos = [
+    ("openSUSE_Tumbleweed", "openSUSE:Factory", "snapshot"),
+    ("openSUSE_Leap_15.6", "openSUSE:Leap:15.6", "standard"),
+    ("Fedora_41", "Fedora:41", "standard"),
+]
+for name, path_project, path_repo in repos:
+    repo = ET.SubElement(root, "repository", name=name)
+    ET.SubElement(repo, "path", project=path_project, repository=path_repo)
+    ET.SubElement(repo, "arch").text = "x86_64"
+
+ET.indent(root, space="  ")
+dst.write_text(ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
+PY
+
+  osc -A "$obs_api_url" meta prj "$obs_project" -F "$updated_file"
+  echo "==> [OBS] Added default x86_64 repositories (Tumbleweed, Leap 15.6, Fedora 41)."
+}
+
 publish_with_osc() {
   if ! command -v osc >/dev/null 2>&1; then
     echo "==> [OBS] 'osc' is not installed but OBS_USERNAME/OBS_PASSWORD were provided." >&2
@@ -71,6 +116,8 @@ credentials_mgr_class=osc.credentials.PlaintextConfigFileCredentialsManager
 EOF
   chmod 600 "$osc_home/.config/osc/oscrc"
   export HOME="$osc_home"
+
+  ensure_project_repositories
 
   echo "==> [OBS] Checking package ${obs_project}/${obs_package}..."
   if ! osc -A "$obs_api_url" api "/source/${obs_project}/${obs_package}/_meta" >/dev/null 2>&1; then
