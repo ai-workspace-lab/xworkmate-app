@@ -343,7 +343,10 @@ jobs:
     name: Gate Linux source packages
     needs:
       - build
-    if: ${{ always() && !cancelled() && needs.build.result != 'cancelled' }}
+    # Do not require needs.build.result != 'cancelled': unsupported macOS
+    # runner labels cancel those matrix legs and poison the aggregate result
+    # even when the linux leg uploaded linux-source-packages successfully.
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-22.04
     outputs:
       ready: ${{ steps.check.outputs.ready }}
@@ -385,7 +388,7 @@ jobs:
     # Run when prepare says we should release, even if some non-linux build
     # matrix legs failed. PPA/OBS steps below still require
     # linux_source_packages to succeed so a failed linux leg cannot publish.
-    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.should_release == 'true' && needs.build.result != 'cancelled' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.should_release == 'true' }}
     strategy:
       fail-fast: false
       matrix:
