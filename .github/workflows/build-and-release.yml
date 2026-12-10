@@ -336,8 +336,56 @@ jobs:
           if-no-files-found: error
 
 
+  # Confirms the linux matrix leg uploaded payload-bearing PPA/OBS sources.
+  # release.launchpad_ppa / release.obs_rpm require this job to succeed; other
+  # release targets do not, so an Android/iOS failure no longer blocks archives.
+  linux_source_packages:
+    name: Gate Linux source packages
+    needs:
+      - build
+    if: ${{ always() && !cancelled() && needs.build.result != 'cancelled' }}
+    runs-on: ubuntu-22.04
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Download Linux source packages
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-source-packages
+          path: dist
+      - name: Verify payload-bearing source packages
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ steps.download.outcome }}" != "success" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "linux-source-packages artifact missing; linux build leg did not upload it." >&2
+            exit 1
+          fi
+          mapfile -t changes < <(find dist/ppa -type f -name '*_source.changes' 2>/dev/null | sort)
+          mapfile -t dscs < <(find dist/ppa -type f -name '*.dsc' 2>/dev/null | sort)
+          mapfile -t obs_tarballs < <(find dist/obs -maxdepth 1 -type f -name '*.tar.gz' 2>/dev/null | sort)
+          if [[ "${#changes[@]}" -eq 0 || "${#dscs[@]}" -eq 0 ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "dist/ppa is missing *_source.changes or *.dsc." >&2
+            exit 1
+          fi
+          if [[ "${#obs_tarballs[@]}" -eq 0 || ! -f dist/obs/xworkmate.spec ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "dist/obs is missing the RPM tarball or xworkmate.spec." >&2
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "Linux source packages are ready (${#changes[@]} PPA changes, ${#obs_tarballs[@]} OBS tarball(s))."
+
   release:
-    if: ${{ needs.prepare.outputs.should_release == 'true' && needs.prepare.result == 'success' && needs.build.result == 'success' }}
+    # Run when prepare says we should release, even if some non-linux build
+    # matrix legs failed. PPA/OBS steps below still require
+    # linux_source_packages to succeed so a failed linux leg cannot publish.
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.should_release == 'true' && needs.build.result != 'cancelled' }}
     strategy:
       fail-fast: false
       matrix:
@@ -365,6 +413,7 @@ jobs:
     needs:
       - prepare
       - build
+      - linux_source_packages
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
@@ -398,7 +447,7 @@ jobs:
       # fields (passphrase, OBS account) being absent from the secret.
       - name: Load Vault secrets (Linux OBS)
         id: vault_obs
-        if: ${{ matrix.target == 'obs_rpm' && needs.prepare.outputs.obs_publish_enabled == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ matrix.target == 'obs_rpm' && needs.prepare.outputs.obs_publish_enabled == 'true' && needs.linux_source_packages.result == 'success' && needs.linux_source_packages.outputs.ready == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: hashicorp/vault-action@v4
         with:
           url: ${{ env.VAULT_ADDR }}
@@ -413,7 +462,7 @@ jobs:
 
       - name: Load Vault secrets (Linux PPA GPG)
         id: vault_gpg
-        if: ${{ matrix.target == 'launchpad_ppa' && needs.prepare.outputs.ppa_publish_enabled == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ matrix.target == 'launchpad_ppa' && needs.prepare.outputs.ppa_publish_enabled == 'true' && needs.linux_source_packages.result == 'success' && needs.linux_source_packages.outputs.ready == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: hashicorp/vault-action@v4
         with:
           url: ${{ env.VAULT_ADDR }}
@@ -427,14 +476,14 @@ jobs:
             kv/data/github-actions/xworkmate-app GPG_PASSPHRASE | GPG_PASSPHRASE
 
       - name: Download Linux source packages
-        if: ${{ (matrix.target == 'launchpad_ppa' && needs.prepare.outputs.ppa_publish_enabled == 'true') || (matrix.target == 'obs_rpm' && needs.prepare.outputs.obs_publish_enabled == 'true') }}
+        if: ${{ needs.linux_source_packages.result == 'success' && needs.linux_source_packages.outputs.ready == 'true' && ((matrix.target == 'launchpad_ppa' && needs.prepare.outputs.ppa_publish_enabled == 'true') || (matrix.target == 'obs_rpm' && needs.prepare.outputs.obs_publish_enabled == 'true')) }}
         uses: actions/download-artifact@v8
         with:
           name: linux-source-packages
           path: dist
 
       - name: Publish to Launchpad PPA
-        if: ${{ matrix.target == 'launchpad_ppa' && needs.prepare.outputs.ppa_publish_enabled == 'true' }}
+        if: ${{ matrix.target == 'launchpad_ppa' && needs.prepare.outputs.ppa_publish_enabled == 'true' && needs.linux_source_packages.result == 'success' && needs.linux_source_packages.outputs.ready == 'true' }}
         uses: ./.github/actions/publish-launchpad-ppa
         with:
           gpg-private-key: ${{ steps.vault_gpg.outputs.GPG_PRIVATE_KEY }}
@@ -444,7 +493,7 @@ jobs:
           source-dir: dist/ppa
 
       - name: Publish to Open Build Service
-        if: ${{ matrix.target == 'obs_rpm' && needs.prepare.outputs.obs_publish_enabled == 'true' }}
+        if: ${{ matrix.target == 'obs_rpm' && needs.prepare.outputs.obs_publish_enabled == 'true' && needs.linux_source_packages.result == 'success' && needs.linux_source_packages.outputs.ready == 'true' }}
         uses: ./.github/actions/publish-obs-package
         with:
           obs-username: ${{ steps.vault_obs.outputs.OBS_USERNAME }}
