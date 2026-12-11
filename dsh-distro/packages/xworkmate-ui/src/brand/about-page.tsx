@@ -25,9 +25,11 @@ export const ABOUT_PAGE_CSS = `
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border-radius: 12px;
+  border-radius: var(--xw-radius-card, 12px);
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
   background: var(--xw-surface-secondary, #F4F6FA);
+  box-shadow: var(--xw-shadow-card, none);
+  backdrop-filter: var(--xw-panel-material, none);
 }
 .xw-about-hero-top {
   display: flex;
@@ -62,7 +64,7 @@ export const ABOUT_PAGE_CSS = `
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--xw-radius-chip, 999px);
   font-size: 11px;
   font-weight: 500;
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
@@ -72,12 +74,12 @@ export const ABOUT_PAGE_CSS = `
 .xw-about-badge.is-accent {
   background: var(--xw-accent-muted, #E8F0FB);
   border-color: transparent;
-  color: var(--xw-accent-primary, #0B57D0);
+  color: var(--xw-accent-text, #0B57D0);
 }
 .xw-about-badge.is-license {
   background: var(--xw-success-muted, #E6F4EA);
   border-color: transparent;
-  color: var(--xw-success, #34A853);
+  color: var(--xw-success, #146C3A);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .xw-about-acknowledgment {
@@ -109,7 +111,7 @@ export const ABOUT_PAGE_CSS = `
 }
 .xw-about-pill {
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--xw-radius-chip, 999px);
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
   background: transparent;
   color: var(--xw-text-secondary, #667085);
@@ -120,7 +122,7 @@ export const ABOUT_PAGE_CSS = `
 .xw-about-pill.is-active {
   background: var(--xw-accent-muted, #E8F0FB);
   border-color: var(--xw-accent-primary, #0B57D0);
-  color: var(--xw-accent-primary, #0B57D0);
+  color: var(--xw-accent-text, #0B57D0);
   font-weight: 600;
 }
 .xw-about-search {
@@ -128,8 +130,8 @@ export const ABOUT_PAGE_CSS = `
   flex: 1 1 200px;
   max-width: 280px;
   padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  border-radius: var(--xw-radius-control, 8px);
+  border: 1px solid var(--xw-control-border, #E4E8F0);
   background: var(--xw-surface-secondary, #F4F6FA);
   color: var(--xw-text-primary, #1C1B1F);
   font: inherit;
@@ -145,9 +147,11 @@ export const ABOUT_PAGE_CSS = `
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--xw-radius-card, 10px);
   border: 1px solid var(--xw-border-subtle, #E4E8F0);
   background: var(--xw-surface-primary, #FFFFFF);
+  box-shadow: var(--xw-shadow-card, none);
+  backdrop-filter: var(--xw-panel-material, none);
 }
 .xw-about-card-head {
   display: flex;
@@ -181,37 +185,25 @@ export const ABOUT_PAGE_CSS = `
 }
 .xw-about-link {
   font-size: 11px;
-  color: var(--xw-accent-primary, #0B57D0);
+  color: var(--xw-accent-text, #0B57D0);
   text-decoration: none;
 }
 .xw-about-link:hover {
   text-decoration: underline;
 }
+.xw-about-pill:focus-visible,
+.xw-about-search:focus-visible,
+.xw-about-link:focus-visible {
+  outline: 2px solid var(--xw-focus-ring, #0B57D0);
+  outline-offset: 2px;
+}
 .xw-about-empty {
   padding: 20px;
-  border-radius: 10px;
+  border-radius: var(--xw-radius-card, 10px);
   border: 1px dashed var(--xw-border-subtle, #E4E8F0);
   text-align: center;
   font-size: 12px;
   color: var(--xw-text-secondary, #667085);
-}
-body[data-ds-dark-theme] .xw-about-page {
-  color: var(--xw-text-primary, #E6E1E5);
-}
-body[data-ds-dark-theme] .xw-about-hero,
-body[data-ds-dark-theme] .xw-about-search {
-  background: var(--xw-surface-secondary, #1E2433);
-  border-color: var(--xw-border-subtle, #2A3244);
-  color: var(--xw-text-primary, #E6E1E5);
-}
-body[data-ds-dark-theme] .xw-about-card {
-  background: var(--xw-surface-primary, #171C28);
-  border-color: var(--xw-border-subtle, #2A3244);
-}
-body[data-ds-dark-theme] .xw-about-badge {
-  background: var(--xw-surface-tertiary, #262D3F);
-  border-color: var(--xw-border-subtle, #2A3244);
-  color: var(--xw-text-secondary, #B0B8C8);
 }
 `
 

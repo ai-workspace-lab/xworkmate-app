@@ -10,8 +10,16 @@ import {
   getBrandTokens,
 } from '../src/index.js'
 import { apply, XWorkmateBrandMark, XWorkmateBrandName } from '../src/brand/client.js'
+import { ABOUT_PAGE_CSS } from '../src/brand/about-page.js'
 
 describe('../src/brand/index.js', () => {
+  it('keeps About badge variants and card geometry tied to the selected theme in both schemes', () => {
+    expect(ABOUT_PAGE_CSS).not.toMatch(/body\[data-ds-dark-theme\] \.xw-about-badge\s*\{/)
+    expect(ABOUT_PAGE_CSS).toMatch(/\.xw-about-card\s*\{[^}]*var\(--xw-radius-card/)
+    expect(ABOUT_PAGE_CSS).toMatch(/\.xw-about-badge\.is-accent\s*\{[^}]*var\(--xw-accent-text/)
+    expect(ABOUT_PAGE_CSS).toMatch(/\.xw-about-link:focus-visible\s*\{[^}]*var\(--xw-focus-ring/)
+  })
+
   it('exports XWorkmate brand metadata and override target', () => {
     expect(XWORKMATE_BRAND_METADATA.name).toBe('XWorkmate')
     expect(XWORKMATE_BRAND_METADATA.tagline).toBe('Open-Source DeepSeek Harness Distribution')
