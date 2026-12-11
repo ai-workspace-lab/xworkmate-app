@@ -105,6 +105,14 @@ typedef DirectoryPickerFn = Future<String?> Function({String? initialDirectory})
 typedef ExternalUrlLauncherFn = Future<bool> Function(Uri uri);
 typedef PlatformInfoProviderFn = Future<ShellPlatformInfo> Function();
 typedef FileRevealerFn = Future<void> Function(String targetPath);
+typedef SaveExportFileFn = Future<String?> Function({
+  required String suggestedName,
+  required String content,
+  bool isBase64,
+});
+typedef PickImportFileFn = Future<Map<String, dynamic>?> Function({
+  List<String> allowedExtensions,
+});
 
 /// Allowlisted `window.xworkmateNative` message dispatcher.
 class NativeBridgeDispatcher {
@@ -114,6 +122,11 @@ class NativeBridgeDispatcher {
     ExternalUrlLauncherFn? launchExternalUrl,
     PlatformInfoProviderFn? platformInfoProvider,
     FileRevealerFn? revealFile,
+    SaveExportFileFn? saveExportFile,
+    PickImportFileFn? pickImportFile,
+    VoidCallback? onUiReady,
+    VoidCallback? onEnterSafeMode,
+    VoidCallback? onTriggerRollbackLkg,
     String? operatingSystem,
     this.allowedOrigin,
   }) : _secureStore = secureStore ?? const FlutterShellSecureStore(),
@@ -121,6 +134,11 @@ class NativeBridgeDispatcher {
        _launchExternalUrl = launchExternalUrl ?? defaultExternalUrlLauncher,
        _platformInfoProvider = platformInfoProvider,
        _revealFile = revealFile,
+       _saveExportFile = saveExportFile ?? defaultSaveExportFile,
+       _pickImportFile = pickImportFile ?? defaultPickImportFile,
+       _onUiReady = onUiReady,
+       _onEnterSafeMode = onEnterSafeMode,
+       _onTriggerRollbackLkg = onTriggerRollbackLkg,
        _operatingSystem = operatingSystem ?? Platform.operatingSystem;
 
   static const String jsChannelName = 'XWorkmateNativeBridge';
@@ -134,6 +152,11 @@ class NativeBridgeDispatcher {
     'secureStoreSet',
     'secureStoreDelete',
     'revealInFinder',
+    'reportUiReady',
+    'saveExportFile',
+    'pickImportFile',
+    'enterSafeMode',
+    'triggerRollbackLkg',
   };
 
   /// Optional expected origin (`http://127.0.0.1:<port>` or `https://...`)
@@ -145,7 +168,24 @@ class NativeBridgeDispatcher {
   final ExternalUrlLauncherFn _launchExternalUrl;
   final PlatformInfoProviderFn? _platformInfoProvider;
   final FileRevealerFn? _revealFile;
+  final SaveExportFileFn _saveExportFile;
+  final PickImportFileFn _pickImportFile;
+  VoidCallback? _onUiReady;
+  VoidCallback? _onEnterSafeMode;
+  VoidCallback? _onTriggerRollbackLkg;
   final String _operatingSystem;
+
+  /// Binds lifecycle recovery callbacks when they were not explicitly supplied
+  /// at construction time.
+  void bindLifecycleHandlers({
+    VoidCallback? onUiReady,
+    VoidCallback? onEnterSafeMode,
+    VoidCallback? onTriggerRollbackLkg,
+  }) {
+    _onUiReady ??= onUiReady;
+    _onEnterSafeMode ??= onEnterSafeMode;
+    _onTriggerRollbackLkg ??= onTriggerRollbackLkg;
+  }
 
   bool get isDesktop =>
       _operatingSystem == 'macos' ||
@@ -157,6 +197,58 @@ class NativeBridgeDispatcher {
       initialDirectory: initialDirectory,
       confirmButtonText: 'Select',
     );
+  }
+
+  /// Opens a user-driven save dialog and writes [content] as UTF-8 or base64.
+  static Future<String?> defaultSaveExportFile({
+    required String suggestedName,
+    required String content,
+    bool isBase64 = false,
+  }) async {
+    final bytes = isBase64 ? base64Decode(content) : utf8.encode(content);
+    final location = await file_selector.getSaveLocation(
+      suggestedName: suggestedName,
+      confirmButtonText: 'Save',
+    );
+    if (location == null) {
+      return null;
+    }
+    await File(location.path).writeAsBytes(bytes, flush: true);
+    return location.path;
+  }
+
+  /// Opens a user-driven file picker for `.json`/`.zip` import payloads.
+  static Future<Map<String, dynamic>?> defaultPickImportFile({
+    List<String> allowedExtensions = const <String>['json', 'zip'],
+  }) async {
+    final file = await file_selector.openFile(
+      acceptedTypeGroups: <file_selector.XTypeGroup>[
+        file_selector.XTypeGroup(
+          label: 'XWorkmate Import Files',
+          extensions: allowedExtensions,
+        ),
+      ],
+      confirmButtonText: 'Import',
+    );
+    if (file == null) {
+      return null;
+    }
+    final bytes = await file.readAsBytes();
+    final isZip = file.name.toLowerCase().endsWith('.zip');
+    if (isZip) {
+      return <String, dynamic>{
+        'path': file.path,
+        'name': file.name,
+        'content': base64Encode(bytes),
+        'encoding': 'base64',
+      };
+    }
+    return <String, dynamic>{
+      'path': file.path,
+      'name': file.name,
+      'content': utf8.decode(bytes),
+      'encoding': 'utf8',
+    };
   }
 
   static Future<bool> defaultExternalUrlLauncher(Uri uri) {
@@ -392,6 +484,89 @@ class NativeBridgeDispatcher {
         await revealer(targetPath);
         return <String, dynamic>{'revealed': true};
 
+      case 'reportUiReady':
+        _onUiReady?.call();
+        return <String, dynamic>{'acknowledged': true};
+
+      case 'saveExportFile':
+        final rawName = params['suggestedName'];
+        final suggestedName = rawName is String && rawName.trim().isNotEmpty
+            ? rawName.trim()
+            : 'xworkmate-export.json';
+        if (suggestedName.contains('/') ||
+            suggestedName.contains(r'\') ||
+            suggestedName.contains('..') ||
+            suggestedName.contains('\x00')) {
+          throw const NativeBridgeException(
+            'invalid_filename',
+            'saveExportFile suggestedName must be a plain filename.',
+          );
+        }
+        final content = params['content'];
+        if (content is! String) {
+          throw const NativeBridgeException(
+            'invalid_content',
+            'saveExportFile requires a string content.',
+          );
+        }
+        final isBase64 =
+            params['isBase64'] == true || params['encoding'] == 'base64';
+        if (isBase64) {
+          try {
+            base64Decode(content);
+          } on FormatException {
+            throw const NativeBridgeException(
+              'invalid_content',
+              'saveExportFile received invalid base64 content.',
+            );
+          }
+        }
+        final savedPath = await _saveExportFile(
+          suggestedName: suggestedName,
+          content: content,
+          isBase64: isBase64,
+        );
+        return <String, dynamic>{
+          'path': savedPath,
+          'saved': savedPath != null,
+        };
+
+      case 'pickImportFile':
+        const defaultExtensions = <String>['json', 'zip'];
+        final rawExts = params['allowedExtensions'] ?? params['extensions'];
+        var allowedExtensions = defaultExtensions;
+        if (rawExts is List) {
+          final filtered = rawExts
+              .whereType<String>()
+              .map((ext) => ext.trim().toLowerCase().replaceFirst('.', ''))
+              .where((ext) => ext == 'json' || ext == 'zip')
+              .toSet()
+              .toList(growable: false);
+          if (filtered.isEmpty) {
+            throw const NativeBridgeException(
+              'invalid_extensions',
+              'pickImportFile only supports .json and .zip files.',
+            );
+          }
+          allowedExtensions = filtered;
+        }
+        final picked = await _pickImportFile(
+          allowedExtensions: allowedExtensions,
+        );
+        return picked ??
+            const <String, dynamic>{
+              'path': null,
+              'content': null,
+            };
+
+      case 'enterSafeMode':
+        _onEnterSafeMode?.call();
+        return <String, dynamic>{'triggered': true};
+
+      case 'triggerRollbackLkg':
+        _onTriggerRollbackLkg?.call();
+        return <String, dynamic>{'triggered': true};
+
       default:
         throw NativeBridgeException(
           'method_not_allowed',
@@ -471,7 +646,12 @@ class NativeBridgeDispatcher {
     secureStoreGet: function(key) { return invoke('secureStoreGet', { key: key }); },
     secureStoreSet: function(key, value) { return invoke('secureStoreSet', { key: key, value: value }); },
     secureStoreDelete: function(key) { return invoke('secureStoreDelete', { key: key }); },
-    revealInFinder: function(path) { return invoke('revealInFinder', { path: path }); }
+    revealInFinder: function(path) { return invoke('revealInFinder', { path: path }); },
+    reportUiReady: function() { return invoke('reportUiReady', {}); },
+    saveExportFile: function(params) { return invoke('saveExportFile', params); },
+    pickImportFile: function(params) { return invoke('pickImportFile', params); },
+    enterSafeMode: function() { return invoke('enterSafeMode', {}); },
+    triggerRollbackLkg: function() { return invoke('triggerRollbackLkg', {}); }
   });
 })();
 ''';

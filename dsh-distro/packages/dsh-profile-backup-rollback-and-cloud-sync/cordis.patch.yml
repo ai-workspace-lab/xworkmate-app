@@ -1,0 +1,6 @@
+- insert:
+    - id: profile-backup-sync
+      name: "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync"
+      config:
+        edition: "global"
+        maxAutoSnapshots: 10

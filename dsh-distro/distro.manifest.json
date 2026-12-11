@@ -218,6 +218,23 @@
       ]
     },
     {
+      "name": "@ai-workspace-lab/dsh-aistudio-cloud-provider",
+      "version": "workspace:*",
+      "source": "workspace:packages/dsh-aistudio-cloud-provider",
+      "distroPackageDir": "packages/dsh-aistudio-cloud-provider",
+      "orgRepository": "https://github.com/ai-workspace-lab/dsh-aistudio-cloud-provider",
+      "builtIn": true,
+      "enabled": true,
+      "userToggleable": true,
+      "removable": false,
+      "bundleLayer": true,
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
+    },
+    {
       "name": "@linxin666/dsh-client-ui-task-board",
       "version": "0.4.22",
       "source": "npm",
@@ -336,13 +353,29 @@
         "linux",
         "win32"
       ]
+    },
+    {
+      "name": "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync",
+      "version": "workspace:*",
+      "source": "workspace:packages/dsh-profile-backup-rollback-and-cloud-sync",
+      "distroPackageDir": "packages/dsh-profile-backup-rollback-and-cloud-sync",
+      "orgRepository": "https://github.com/ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync",
+      "builtIn": true,
+      "enabled": true,
+      "userToggleable": true,
+      "removable": false,
+      "bundleLayer": true,
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
     }
   ],
   "distroPlugins": [
     "@ai-workspace-lab/dsh-xworkmate-account",
     "@ai-workspace-lab/dsh-bridge-connector",
-    "@ai-workspace-lab/xworkmate-ui",
-    "@ai-workspace-lab/xworkmate-ui",
+    "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync",
     "@ai-workspace-lab/xworkmate-ui"
   ]
 }

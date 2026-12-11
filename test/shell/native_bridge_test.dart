@@ -217,5 +217,154 @@ void main() {
       expect(mobileReveal.ok, isFalse);
       expect(mobileReveal.error?.code, 'unsupported_platform');
     });
+
+    test('reportUiReady, enterSafeMode, and triggerRollbackLkg invoke callbacks and appear in bootstrap JS', () async {
+      var uiReadyCount = 0;
+      var safeModeCount = 0;
+      var rollbackLkgCount = 0;
+
+      final recoveryBridge = NativeBridgeDispatcher(
+        secureStore: secureStore,
+        onUiReady: () => uiReadyCount++,
+        onEnterSafeMode: () => safeModeCount++,
+        onTriggerRollbackLkg: () => rollbackLkgCount++,
+        operatingSystem: 'macos',
+      );
+
+      final uiReadyRes = await recoveryBridge.dispatch(
+        jsonEncode(<String, dynamic>{'id': 30, 'method': 'reportUiReady'}),
+      );
+      expect(uiReadyRes.ok, isTrue);
+      expect(uiReadyRes.result, <String, dynamic>{'acknowledged': true});
+      expect(uiReadyCount, 1);
+
+      final safeModeRes = await recoveryBridge.dispatch(
+        jsonEncode(<String, dynamic>{'id': 31, 'method': 'enterSafeMode'}),
+      );
+      expect(safeModeRes.ok, isTrue);
+      expect(safeModeRes.result, <String, dynamic>{'triggered': true});
+      expect(safeModeCount, 1);
+
+      final rollbackRes = await recoveryBridge.dispatch(
+        jsonEncode(<String, dynamic>{'id': 32, 'method': 'triggerRollbackLkg'}),
+      );
+      expect(rollbackRes.ok, isTrue);
+      expect(rollbackRes.result, <String, dynamic>{'triggered': true});
+      expect(rollbackLkgCount, 1);
+
+      for (final fnName in const <String>[
+        'reportUiReady',
+        'saveExportFile',
+        'pickImportFile',
+        'enterSafeMode',
+        'triggerRollbackLkg',
+      ]) {
+        expect(NativeBridgeDispatcher.bootstrapJavaScript, contains(fnName));
+      }
+    });
+
+    test('saveExportFile and pickImportFile validate inputs and delegate cleanly', () async {
+      String? savedFileName;
+      String? savedContent;
+      bool? savedIsBase64;
+      List<String>? requestedExts;
+
+      final fileBridge = NativeBridgeDispatcher(
+        secureStore: secureStore,
+        saveExportFile: ({
+          required suggestedName,
+          required content,
+          isBase64 = false,
+        }) async {
+          savedFileName = suggestedName;
+          savedContent = content;
+          savedIsBase64 = isBase64;
+          return '/Users/demo/Downloads/$suggestedName';
+        },
+        pickImportFile: ({allowedExtensions = const <String>['json', 'zip']}) async {
+          requestedExts = allowedExtensions;
+          return <String, dynamic>{
+            'path': '/Users/demo/Downloads/plugins.json',
+            'content': '{"schema":"XWorkmatePluginsManifest","version":1}',
+            'encoding': 'utf8',
+          };
+        },
+        operatingSystem: 'macos',
+      );
+
+      final exportRes = await fileBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 40,
+          'method': 'saveExportFile',
+          'params': <String, dynamic>{
+            'suggestedName': 'plugins-manifest.json',
+            'content': '{"ok":true}',
+          },
+        }),
+      );
+      expect(exportRes.ok, isTrue);
+      expect(exportRes.result, <String, dynamic>{
+        'path': '/Users/demo/Downloads/plugins-manifest.json',
+        'saved': true,
+      });
+      expect(savedFileName, 'plugins-manifest.json');
+      expect(savedContent, '{"ok":true}');
+      expect(savedIsBase64, isFalse);
+
+      final badFilename = await fileBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 41,
+          'method': 'saveExportFile',
+          'params': <String, dynamic>{
+            'suggestedName': '../escape.json',
+            'content': '{}',
+          },
+        }),
+      );
+      expect(badFilename.ok, isFalse);
+      expect(badFilename.error?.code, 'invalid_filename');
+
+      final badBase64 = await fileBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 42,
+          'method': 'saveExportFile',
+          'params': <String, dynamic>{
+            'suggestedName': 'diag.zip',
+            'content': 'not-valid-base64!!!',
+            'isBase64': true,
+          },
+        }),
+      );
+      expect(badBase64.ok, isFalse);
+      expect(badBase64.error?.code, 'invalid_content');
+
+      final importRes = await fileBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 43,
+          'method': 'pickImportFile',
+          'params': <String, dynamic>{
+            'allowedExtensions': <String>['.json', 'exe'],
+          },
+        }),
+      );
+      expect(importRes.ok, isTrue);
+      expect(requestedExts, <String>['json']);
+      expect(
+        (importRes.result as Map<String, dynamic>)['path'],
+        '/Users/demo/Downloads/plugins.json',
+      );
+
+      final badExts = await fileBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 44,
+          'method': 'pickImportFile',
+          'params': <String, dynamic>{
+            'allowedExtensions': <String>['sh'],
+          },
+        }),
+      );
+      expect(badExts.ok, isFalse);
+      expect(badExts.error?.code, 'invalid_extensions');
+    });
   });
 }
