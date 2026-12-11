@@ -6,7 +6,7 @@
 
 > 好用的 AI 生产力工具，不是把所有功能硬焊进一个 App，而是站在活跃的插件内核上，把身份、内网、模型、记忆、连接器和工程规范拧成一套开箱即用、又能自由生长的发行版。
 
-XWorkmate (`v1.2.0`) is an AI workspace distribution built around **DeepSeek Harness (`dsh@0.2.2-rc.5`)** (`dsh-distro/`) hosted by a cross-platform **Flutter thin shell** (`lib/shell/`).
+XWorkmate (`v1.2.3`) is an AI workspace distribution built around **DeepSeek Harness (`dsh@0.2.2-rc.5`)** (`dsh-distro/`) hosted by a cross-platform **Flutter thin shell** (`lib/shell/`).
 
 ## 🤖 一句话让 AI 帮你配置（Human + AI）
 

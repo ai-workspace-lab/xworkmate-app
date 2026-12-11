@@ -34,7 +34,7 @@ export interface DistroInfoSummary {
 
 export const XWORKMATE_DISTRO_INFO: DistroInfoSummary = Object.freeze({
   name: 'XWorkmate',
-  version: '1.2.2',
+  version: '1.2.3',
   kernelVersion: '0.2.2-rc.5',
   license: 'Apache-2.0',
   repository: 'https://github.com/ai-workspace-lab/xworkmate-app',

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "name": "xworkmate-dsh-distro",
   "displayName": "XWorkmate",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "kernel": {
     "repository": "https://github.com/ai-workspace-lab/deepseek-harness.git",
     "upstreamRepository": "https://github.com/deepseek-ai/deepseek-harness.git",
