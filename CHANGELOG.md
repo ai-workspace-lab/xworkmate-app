@@ -12,6 +12,23 @@
   Main, tag, and manual release lanes require the Vault-backed upload keystore;
   pull request verification builds retain an explicit debug-signing fallback.
 
+## 1.2.3 — 2026-12-11
+
+发版分支：`main` · Tag：`v1.2.3` · `pubspec.yaml`: `1.2.3+8` · 开源协议：`Apache-2.0`（开源 DeepSeek Harness 发行版，上游内核 `DSH 0.2.2-rc.5` 原有协议不变）
+
+### Fixes
+
+- **修复桌面端 15 秒白屏看门狗（white-screen watchdog）误报超时**：在 Flutter 壳层同源 `onPageFinished` 注入 DOM 就绪探针（`ShellWebViewPage.uiReadyProbeJavaScript`，结合 `MutationObserver` 与 `250ms` 布局尺寸稳定轮询兜底），首屏 `#root` / `#app` 渲染出可见内容后自动幂等调用 `window.xworkmateNative.reportUiReady()` 确认就绪并更新 LKG 快照，无需等待打开「设置 → Connectors」页；真实白屏或空 DOM 异常仍保留 15 秒自动进入 `Workspace Recovery` 恢复面板的能力（#326）。
+- **修复内置 `@ai-workspace-lab/dsh-aistudio-cloud-provider` 插件入口产物校验失败**：将 `package.json` 的 `main`、`types` 与 `exports["."]` 对齐至 `tsdown` 实际构建输出的 `./lib/index.mjs` 与 `./lib/index.d.mts`，消除「声明的入口产物缺失（源码检出或构建被拦）」校验告警（#327）。
+
+## 1.2.2 — 2026-12-11
+
+发版分支：`main` · Tag：`v1.2.2` · `pubspec.yaml`: `1.2.2+7` · 开源协议：`Apache-2.0`（开源 DeepSeek Harness 发行版，上游内核 `DSH 0.2.2-rc.5` 原有协议不变）
+
+### Highlights
+
+- **内置 Profile 备份、回滚与零密钥导入导出（Phase 0 & Phase 1）**：集成独立开源插件 `@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync` 与 Flutter 原生壳层三层看门狗恢复面板（`ShellRecoveryView`），支持 LKG（Last Known Good）快照一键回滚、`--safe-mode` 安全模式启动、`.xworkmate-plugins.json` / `.xworkmate-snapshot.zip` 导入导出、Staging 404 幽灵依赖预检及严格零密钥脱敏门禁。
+
 ## 1.2.0 — 2026-08-08
 
 发版分支：`release/v1.2` · Tag：`v1.2.0` · `pubspec.yaml`: `1.2.0+1`
