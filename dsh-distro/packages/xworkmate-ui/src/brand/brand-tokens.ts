@@ -65,7 +65,7 @@ export const XWORKMATE_DARK_TOKENS = buildTokenMapFromSeed('dark', {
   borderStrong: '#3A445C',
   textPrimary: '#E6E1E5',
   textSecondary: '#B0B8C8',
-  textMuted: '#AEB8CA',
+  textMuted: '#98A2B5',
   hoverBg: '#22293A',
   success: '#5CB978',
   successMuted: '#1E3828',

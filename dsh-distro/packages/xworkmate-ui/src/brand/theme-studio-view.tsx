@@ -190,7 +190,7 @@ export function ThemeStyleCatalogSection({
   }
 
   const handleExportActive = (): void => {
-    const target = resolvedActive.effective
+    const target = resolvedActive.selected
     const filename = `xworkmate-theme-${target.id}.json`
     const json = serializeThemeStyleTemplates(target)
     setImportError(null)
@@ -219,7 +219,7 @@ export function ThemeStyleCatalogSection({
   }
 
   const handleCopyActiveJson = async (): Promise<void> => {
-    const json = serializeThemeStyleTemplates(resolvedActive.effective)
+    const json = serializeThemeStyleTemplates(resolvedActive.selected)
     setImportError(null)
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {

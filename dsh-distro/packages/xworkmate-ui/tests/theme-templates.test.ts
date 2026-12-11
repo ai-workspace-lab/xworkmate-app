@@ -96,10 +96,25 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     expect(expected).not.toContain('--dsw-radius-panel')
     const byId = new Map(CURATED_THEME_STYLE_TEMPLATES.map((theme) => [theme.id, theme]))
     expect(byId.get('codex-style')?.styleCss).toContain('monospace')
-    expect(byId.get('windows-fluent')?.styleCss).toContain('3px')
+    expect(byId.get('codex-style')?.styleCss).toContain('var(--dsh-font-family-code,')
+    expect(byId.get('codex-style')?.styleCss).toContain('.xw-starter-card-badge')
+    expect(byId.get('codex-style')?.styleCss).toContain('_newSessionShortcut')
+    expect(byId.get('minimal-work')?.styleCss).not.toContain('var(--dsh-font-family-code,')
+    expect(byId.get('google-material')?.styleCss).toContain('--dsw-specific-input-major: var(--xw-surface-secondary)')
+    expect(byId.get('google-material')?.styleCss).toContain('--dsw-radius-sm: var(--xw-radius-chip)')
+    expect(byId.get('windows-fluent')?.styleCss).toContain('inset 3px 0 0')
+    expect(byId.get('windows-fluent')?.styleCss).toContain('button[class$="_add"], button[class$="_primary"]')
+    expect(byId.get('windows-fluent')?.lightTokens['--xw-radius-control']).toBe('6px')
     expect(byId.get('macos-native')?.styleCss).toContain('blur(20px) saturate(180%)')
     expect(byId.get('ios-glass')?.styleCss).toContain('blur(24px) saturate(190%)')
     expect(byId.get('android-material')?.lightTokens['--xw-radius-chip']).toBe('999px')
+  })
+
+  it('skins the macOS workspace scrollbar while preserving the sidebar scroll handoff', () => {
+    const macos = CURATED_THEME_STYLE_TEMPLATES.find((theme) => theme.id === 'macos-native')!
+    expect(macos.styleCss).toMatch(/\[class\$="_sidebarCol"\] \{[^}]*--dsh-scrollbar-width: 7px/)
+    expect(macos.styleCss).toContain('--dsw-alias-scrollbar-bg-l2: var(--xw-control-border)')
+    expect(macos.styleCss).not.toContain('scrollbar-width: thin')
   })
 
   it('keeps curated text, selected navigation, controls and focus indicators above WCAG AA thresholds', () => {
@@ -132,6 +147,30 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     }
   })
 
+  it('keeps iOS glass panels readable and restores solid fills when transparency is reduced', () => {
+    const ios = CURATED_THEME_STYLE_TEMPLATES.find((theme) => theme.id === 'ios-glass')!
+    const [glass, reduced] = ios.styleCss.split('@media (prefers-reduced-transparency: reduce)')
+    expect(glass).toContain('.xw-panel-card, .xw-starter-card, .xw-about-card')
+    expect(glass).toContain('.xw-home-manager, .xw-about-hero, .xw-starter-card:hover')
+    expect(glass).toContain('background-color: color-mix(in srgb, var(--xw-surface-primary) 86%, transparent)')
+    expect(glass).toContain('background-color: color-mix(in srgb, var(--xw-surface-secondary) 86%, transparent)')
+    expect(reduced).toContain('background-color: var(--xw-surface-primary); backdrop-filter: none;')
+    expect(reduced).toContain('background-color: var(--xw-surface-secondary); backdrop-filter: none;')
+
+    const blend = (front: number[], back: number[], opacity: number): number[] =>
+      front.slice(0, 3).map((channel, i) => channel * opacity + back[i] * (1 - opacity))
+    for (const colors of [ios.lightTokens, ios.darkTokens]) {
+      const canvas = rgba(colors['--xw-canvas-bg'])
+      const tint = blend(rgba(colors['--xw-accent-muted']), canvas, 0.52)
+      for (const base of [canvas, tint]) {
+        for (const key of ['--xw-surface-primary', '--xw-surface-secondary']) {
+          const panel = blend(rgba(colors[key]), base, 0.86)
+          expect(contrast(colors['--xw-text-muted'], panel)).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+
   it('keeps imported themes in the live registry and resolves persisted selections', () => {
     const result = parseCustomThemeStyleTemplates(JSON.stringify({
       id: 'custom-review', titleEn: 'Custom review', accentColor: '#266759',
@@ -156,8 +195,21 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     expect(latePlugin.getActiveStyleId()).toBe('plugin-late')
   })
 
+  it('rounds Android Composer chips and keeps both touch dimensions stable across enabled states', () => {
+    const android = CURATED_THEME_STYLE_TEMPLATES.find((theme) => theme.id === 'android-material')!
+    const toolbar = 'html[data-xw-theme-style="android-material"] [data-composer-card] > [class$="_row"]'
+    expect(android.styleCss).toContain(`${toolbar} {\n  --dsw-specific-selector: var(--xw-surface-tertiary);`)
+    expect(android.styleCss).toContain(`${toolbar} :is(button, select) {\n  --dsw-radius-sm: var(--xw-radius-chip);`)
+    expect(android.styleCss).toContain(`@media (pointer: coarse) {\n  ${toolbar} :is(button, select) {\n    min-block-size: 44px;\n    min-inline-size: 44px;`)
+  })
+
   it('detects host platforms and resolves platform-auto cleanly to native platform themes', () => {
     expect(detectHostPlatform({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' })).toBe('macos')
+    expect(detectHostPlatform({
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+      platform: 'MacIntel',
+      maxTouchPoints: 5,
+    })).toBe('ios')
     expect(detectHostPlatform({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })).toBe('windows')
     expect(detectHostPlatform({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' })).toBe('ios')
     expect(detectHostPlatform({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9)' })).toBe('android')
@@ -294,6 +346,26 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
         expect(parsedAll.templates.find((item) => item.id === template.id)?.darkTokens).toEqual(template.darkTokens)
       }
     }
+  })
+
+  it('keeps a single exported Auto selection adaptive when imported on a different host', () => {
+    const source = createXWorkmateThemeStyleRegistry(CURATED_THEME_STYLE_TEMPLATES, 'platform-auto', 'macos')
+    const { selected, effective } = source.getEffectiveStyle()
+    expect(effective.id).toBe('macos-native')
+
+    const parsed = parseCustomThemeStyleTemplates(serializeThemeStyleTemplates(selected))
+    expect(parsed).toMatchObject({
+      ok: true,
+      templates: [{ id: 'platform-auto', isAuto: true, coverImageUrl: selected.coverImageUrl }],
+    })
+    if (!parsed.ok) return
+    const destination = createXWorkmateThemeStyleRegistry(
+      CURATED_THEME_STYLE_TEMPLATES,
+      'platform-auto',
+      'android',
+      parsed.templates,
+    )
+    expect(destination.getSnapshot()).toMatchObject({ activeId: 'platform-auto', effectiveId: 'android-material' })
   })
 
   it('renders embedded collapsed by default and expands to 8 visual cards + IO trigger when opened', () => {
