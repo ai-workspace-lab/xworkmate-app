@@ -62,6 +62,53 @@ class ShellWebViewPage extends StatelessWidget {
   final Duration uiReadyTimeout;
   final ShellExportDiagnosticsHandler? onExportDiagnostics;
 
+  /// JavaScript probe injected after bridge bootstrap to detect when the DSH
+  /// frontend renders visible UI content and confirm readiness via
+  /// `window.xworkmateNative.reportUiReady()`.
+  static const String uiReadyProbeJavaScript = r'''
+(function() {
+  if (!window.xworkmateNative || window.__xworkmateUiReadySent) return;
+  function isRendered() {
+    var root = document.getElementById('root') || document.getElementById('app');
+    if (root && root.childElementCount > 0) {
+      if (typeof root.getBoundingClientRect !== 'function') return true;
+      var rect = root.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) return true;
+    }
+    var text = document.body && document.body.innerText ? document.body.innerText.trim() : '';
+    return text.length > 0;
+  }
+  function notify() {
+    if (window.__xworkmateUiReadySent) return;
+    if (!isRendered()) return;
+    window.__xworkmateUiReadySent = true;
+    window.xworkmateNative.reportUiReady();
+  }
+  if (isRendered()) {
+    notify();
+    return;
+  }
+  if (typeof MutationObserver !== 'function') return;
+  var observer = new MutationObserver(function() {
+    if (isRendered()) {
+      observer.disconnect();
+      notify();
+    }
+  });
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+  } else if (typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', function() {
+      if (isRendered()) {
+        notify();
+      } else if (document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    }, { once: true });
+  }
+})();
+''';
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -298,8 +345,12 @@ class _DefaultDshWebViewState extends State<_DefaultDshWebView> {
     if (!isSameWebOrigin(loadedUri, widget.endpointUri)) {
       return;
     }
-    await _controller.runJavaScript(NativeBridgeDispatcher.bootstrapJavaScript);
-    _watchdog.handlePageFinished(url);
+    try {
+      await _controller.runJavaScript(NativeBridgeDispatcher.bootstrapJavaScript);
+      await _controller.runJavaScript(ShellWebViewPage.uiReadyProbeJavaScript);
+    } finally {
+      _watchdog.handlePageFinished(url);
+    }
   }
 
   @override

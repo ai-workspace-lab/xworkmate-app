@@ -485,6 +485,37 @@ void main() {
       expect(supervisor.state.phase, DshRuntimePhase.error);
       expect(supervisor.state.errorMessage, contains('white-screen watchdog'));
 
+      // When uiReadyConfirmed happens asynchronously after handlePageFinished
+      // (simulating MutationObserver -> reportUiReady() bridge delivery), the
+      // watchdog timer is cancelled.
+      await supervisor.retry();
+      final watchdogAsync = ShellWebViewWatchdog(
+        supervisor: supervisor,
+        endpointUri: supervisor.state.endpointUri!,
+        uiReadyTimeout: const Duration(milliseconds: 50),
+      );
+      addTearDown(watchdogAsync.dispose);
+      watchdogAsync.handlePageFinished(supervisor.state.endpointUri!.toString());
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await supervisor.reportUiReady();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(supervisor.state.phase, DshRuntimePhase.ready);
+      expect(supervisor.state.uiReadyConfirmed, isTrue);
+
+      // Probe script exposes DOM readiness detection and idempotent bridge call.
+      expect(
+        ShellWebViewPage.uiReadyProbeJavaScript,
+        contains('window.xworkmateNative.reportUiReady()'),
+      );
+      expect(
+        ShellWebViewPage.uiReadyProbeJavaScript,
+        contains('MutationObserver'),
+      );
+      expect(
+        ShellWebViewPage.uiReadyProbeJavaScript,
+        contains('__xworkmateUiReadySent'),
+      );
+
       // HTTP 431 triggers error immediately.
       await supervisor.retry();
       final watchdog3 = ShellWebViewWatchdog(
