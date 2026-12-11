@@ -7,6 +7,9 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'profile_snapshot_manager.dart';
 
 /// Lifecycle phase of the DSH runtime supervised by the thin shell.
 enum DshRuntimePhase {
@@ -32,6 +35,11 @@ class DshRuntimeState {
     this.pid,
     this.runtimeDir,
     this.userHomeDir,
+    this.isSafeMode = false,
+    this.recoveryReason,
+    this.snapshots = const <ProfileSnapshotSummary>[],
+    this.lkgSnapshotId,
+    this.uiReadyConfirmed = false,
   });
 
   const DshRuntimeState.idle() : this(phase: DshRuntimePhase.idle);
@@ -52,6 +60,21 @@ class DshRuntimeState {
   final int? pid;
   final String? runtimeDir;
   final String? userHomeDir;
+
+  /// Whether the runtime was started with `--safe-mode`.
+  final bool isSafeMode;
+
+  /// Structured reason explaining why recovery UI was entered.
+  final String? recoveryReason;
+
+  /// Available profile snapshots sorted newest-first.
+  final List<ProfileSnapshotSummary> snapshots;
+
+  /// Active Last Known Good snapshot ID, if captured.
+  final String? lkgSnapshotId;
+
+  /// True once the hosted web UI confirms readiness via `reportUiReady`.
+  final bool uiReadyConfirmed;
 
   bool get isReady => phase == DshRuntimePhase.ready && endpointUri != null;
 
@@ -74,6 +97,13 @@ class DshRuntimeState {
     bool clearPid = false,
     String? runtimeDir,
     String? userHomeDir,
+    bool? isSafeMode,
+    String? recoveryReason,
+    bool clearRecoveryReason = false,
+    List<ProfileSnapshotSummary>? snapshots,
+    String? lkgSnapshotId,
+    bool clearLkgSnapshotId = false,
+    bool? uiReadyConfirmed,
   }) {
     return DshRuntimeState(
       phase: phase ?? this.phase,
@@ -87,6 +117,15 @@ class DshRuntimeState {
       pid: clearPid ? null : (pid ?? this.pid),
       runtimeDir: runtimeDir ?? this.runtimeDir,
       userHomeDir: userHomeDir ?? this.userHomeDir,
+      isSafeMode: isSafeMode ?? this.isSafeMode,
+      recoveryReason: clearRecoveryReason
+          ? null
+          : (recoveryReason ?? this.recoveryReason),
+      snapshots: snapshots ?? this.snapshots,
+      lkgSnapshotId: clearLkgSnapshotId
+          ? null
+          : (lkgSnapshotId ?? this.lkgSnapshotId),
+      uiReadyConfirmed: uiReadyConfirmed ?? this.uiReadyConfirmed,
     );
   }
 
@@ -102,7 +141,9 @@ class DshRuntimeState {
           );
     return 'DshRuntimeState(phase: $phase, endpointUri: $safeUri, '
         'hasToken: ${launchToken != null && launchToken!.isNotEmpty}, '
-        'restartCount: $restartCount, pid: $pid, errorMessage: $errorMessage)';
+        'restartCount: $restartCount, pid: $pid, isSafeMode: $isSafeMode, '
+        'uiReadyConfirmed: $uiReadyConfirmed, lkgSnapshotId: $lkgSnapshotId, '
+        'errorMessage: $errorMessage)';
   }
 }
 
@@ -174,6 +215,7 @@ typedef LoopbackPortPicker = Future<int> Function();
 typedef LaunchTokenGenerator = String Function();
 typedef DelayFn = Future<void> Function(Duration duration);
 typedef UserHomeDirResolver = Future<String> Function();
+typedef ClearLoopbackCookiesFn = Future<void> Function();
 
 /// Configuration for [DshRuntimeSupervisor].
 class DshRuntimeConfig {
@@ -196,6 +238,9 @@ class DshRuntimeConfig {
     this.environment,
     this.resolvedExecutablePath,
     this.operatingSystem,
+    this.clearLoopbackCookiesFn,
+    this.crashWindow = const Duration(seconds: 30),
+    this.maxCrashesInWindow = 2,
   });
 
   final bool? isMobilePlatform;
@@ -227,6 +272,9 @@ class DshRuntimeConfig {
   final Map<String, String>? environment;
   final String? resolvedExecutablePath;
   final String? operatingSystem;
+  final ClearLoopbackCookiesFn? clearLoopbackCookiesFn;
+  final Duration crashWindow;
+  final int maxCrashesInWindow;
 
   bool get effectiveIsMobile =>
       isMobilePlatform ?? (Platform.isIOS || Platform.isAndroid);
@@ -302,6 +350,9 @@ class DshRuntimeSupervisor extends ChangeNotifier {
     LaunchTokenGenerator? tokenGenerator,
     DelayFn? delayFn,
     UserHomeDirResolver? userHomeDirResolver,
+    ClearLoopbackCookiesFn? clearLoopbackCookiesFn,
+    ProfileSnapshotManager? snapshotManager,
+    DateTime Function()? clock,
   }) : _config = config,
        _processRunner = processRunner ?? const IoDshProcessRunner(),
        _httpClient = httpClient ?? http.Client(),
@@ -310,7 +361,11 @@ class DshRuntimeSupervisor extends ChangeNotifier {
        _tokenGenerator = tokenGenerator ?? generateSecureLaunchToken,
        _delayFn = delayFn ?? Future<void>.delayed,
        _userHomeDirResolver =
-           userHomeDirResolver ?? defaultUserHomeDirResolver;
+           userHomeDirResolver ?? defaultUserHomeDirResolver,
+       _clearLoopbackCookiesFn =
+           clearLoopbackCookiesFn ?? config.clearLoopbackCookiesFn,
+       _snapshotManager = snapshotManager,
+       _clock = clock ?? DateTime.now;
 
   final DshRuntimeConfig _config;
   final DshProcessRunner _processRunner;
@@ -320,12 +375,17 @@ class DshRuntimeSupervisor extends ChangeNotifier {
   final LaunchTokenGenerator _tokenGenerator;
   final DelayFn _delayFn;
   final UserHomeDirResolver _userHomeDirResolver;
+  final ClearLoopbackCookiesFn? _clearLoopbackCookiesFn;
+  final ProfileSnapshotManager? _snapshotManager;
+  final DateTime Function() _clock;
 
   final ListQueue<String> _logBuffer = ListQueue<String>();
   final Set<String> _knownTokens = <String>{};
+  final List<DateTime> _crashTimestamps = <DateTime>[];
 
   DshRuntimeState _state = const DshRuntimeState.idle();
   DshProcessHandle? _activeProcess;
+  ProfileSnapshotManager? _resolvedSnapshotManager;
   Uri? _discoveredAuthenticatedUri;
   StreamSubscription<String>? _stdoutSub;
   StreamSubscription<String>? _stderrSub;
@@ -334,6 +394,19 @@ class DshRuntimeSupervisor extends ChangeNotifier {
   int _launchEpoch = 0;
 
   DshRuntimeState get state => _state;
+
+  /// Clears WebView cookies when a WebView platform instance is registered,
+  /// preventing `HTTP 431` loopback header overflow across restarts.
+  static Future<void> defaultClearLoopbackCookies() async {
+    if (WebViewPlatform.instance == null) {
+      return;
+    }
+    try {
+      await WebViewCookieManager().clearCookies();
+    } catch (error, stackTrace) {
+      debugPrint('[supervisor] failed to clear WebView cookies: $error\n$stackTrace');
+    }
+  }
 
   /// Generates a 256-bit cryptographically random hex token.
   static String generateSecureLaunchToken() {
@@ -545,11 +618,12 @@ class DshRuntimeSupervisor extends ChangeNotifier {
 
   /// Starts the runtime (spawns local Node host on desktop, or validates the
   /// configured HTTPS remote endpoint on mobile).
-  Future<void> start() async {
+  Future<void> start({bool safeMode = false}) async {
     if (_disposed) {
       return;
     }
     _stopping = false;
+    _crashTimestamps.clear();
     final epoch = ++_launchEpoch;
 
     if (_config.effectiveIsMobile) {
@@ -557,13 +631,205 @@ class DshRuntimeSupervisor extends ChangeNotifier {
       return;
     }
 
-    await _startDesktopHost(epoch: epoch, restartCount: 0);
+    await _startDesktopHost(epoch: epoch, restartCount: 0, safeMode: safeMode);
   }
+
+  /// Whether this supervisor is operating in mobile remote-endpoint mode.
+  bool get isMobileMode => _config.effectiveIsMobile;
 
   /// Retries startup from an error or disconnected state.
   Future<void> retry() async {
+    final safeMode = _state.isSafeMode;
     await stop();
-    await start();
+    await start(safeMode: safeMode);
+  }
+
+  /// Restarts the desktop DSH host with `--safe-mode` enabled.
+  Future<void> restartInSafeMode() async {
+    await stop();
+    await start(safeMode: true);
+  }
+
+  /// Exits safe mode and restarts the desktop DSH host normally.
+  Future<void> exitSafeModeAndRestart() async {
+    await stop();
+    await start(safeMode: false);
+  }
+
+  /// Confirms that the hosted UI finished booting and captures a Last Known Good
+  /// profile snapshot when running outside safe mode.
+  Future<void> reportUiReady() async {
+    if (_disposed) {
+      return;
+    }
+    _updateState(_state.copyWith(uiReadyConfirmed: true));
+
+    if (_state.isSafeMode) {
+      return;
+    }
+
+    try {
+      final manager = await _resolveSnapshotManager();
+      if (manager == null || _disposed) {
+        return;
+      }
+      await manager.captureLkgIfChanged();
+      await _refreshSnapshotsState(manager);
+    } catch (error, stackTrace) {
+      debugPrint('[supervisor] captureLkgIfChanged failed: $error\n$stackTrace');
+    }
+  }
+
+  /// Transitions the supervisor into [DshRuntimePhase.error] when the WebView
+  /// reports a main-frame error, HTTP error >= 400, or white-screen timeout.
+  void reportWebViewFailure({required String reason, int? httpStatusCode}) {
+    if (_disposed) {
+      return;
+    }
+    final scrubbedReason = scrubTokens(reason.trim());
+    final actionMessage = httpStatusCode == 431
+        ? 'HTTP 431 Request Header Fields Too Large: loopback cookies exceeded '
+              'the header limit. Retry to clear loopback cookies, roll back to '
+              'Last Known Good, or enter Safe Mode.'
+        : (httpStatusCode != null &&
+                  !scrubbedReason.contains('$httpStatusCode')
+              ? 'HTTP $httpStatusCode: $scrubbedReason'
+              : scrubbedReason);
+
+    _appendLog('[supervisor] webview failure: $actionMessage');
+    unawaited(_stopActiveProcessOnly());
+    _updateState(
+      _state.copyWith(
+        phase: DshRuntimePhase.error,
+        clearEndpointUri: true,
+        clearLaunchToken: true,
+        clearPid: true,
+        uiReadyConfirmed: false,
+        errorMessage: actionMessage,
+        recoveryReason: actionMessage,
+      ),
+    );
+  }
+
+  /// Rolls back to the active Last Known Good snapshot and restarts normally.
+  Future<void> rollbackToLkg() async {
+    if (_disposed) {
+      return;
+    }
+    final manager = await _resolveSnapshotManager();
+    if (manager == null) {
+      return;
+    }
+    final lkg = await manager.getLkgSnapshot();
+    if (lkg == null) {
+      const message = 'No Last Known Good snapshot is available to roll back.';
+      _appendLog('[supervisor] $message');
+      _updateState(
+        _state.copyWith(
+          phase: DshRuntimePhase.error,
+          errorMessage: message,
+          recoveryReason: message,
+        ),
+      );
+      return;
+    }
+    await rollbackToSnapshot(lkg.snapshotId);
+  }
+
+  /// Restores the specified [snapshotId], clears loopback cookies, and
+  /// restarts the desktop runtime in normal mode.
+  Future<void> rollbackToSnapshot(String snapshotId) async {
+    if (_disposed) {
+      return;
+    }
+    final manager = await _resolveSnapshotManager();
+    if (manager == null) {
+      return;
+    }
+    await stop();
+    await manager.rollbackToSnapshot(snapshotId);
+    await _clearLoopbackCookiesSafe();
+    await _refreshSnapshotsState(manager);
+    await start(safeMode: false);
+  }
+
+  /// Creates a manual profile snapshot and updates state snapshot metadata.
+  Future<ProfileSnapshotSummary?> createManualSnapshot({String? label}) async {
+    if (_disposed) {
+      return null;
+    }
+    final manager = await _resolveSnapshotManager();
+    if (manager == null) {
+      return null;
+    }
+    final summary = await manager.createSnapshot(
+      trigger: 'manual',
+      label: label,
+    );
+    await _refreshSnapshotsState(manager);
+    return summary;
+  }
+
+  /// Exports a redacted diagnostics bundle (logs + snapshot index + profile
+  /// files) to [outputPath].
+  Future<void> exportDiagnostics(String outputPath) async {
+    final manager = await _resolveSnapshotManager();
+    if (manager == null) {
+      throw StateError(
+        'Diagnostics export is unavailable without a local user home directory.',
+      );
+    }
+    await manager.exportDiagnosticsBundle(
+      logs: _state.logs,
+      destinationPath: outputPath,
+    );
+  }
+
+  /// Connects mobile mode to an explicit, strict `https://` Xconnect-one host.
+  void connectMobileEndpoint(Uri endpointUri) {
+    if (_disposed || !_config.effectiveIsMobile) {
+      return;
+    }
+    if (endpointUri.scheme.toLowerCase() != 'https' ||
+        endpointUri.host.isEmpty ||
+        endpointUri.userInfo.isNotEmpty) {
+      _updateState(
+        _state.copyWith(
+          phase: DshRuntimePhase.error,
+          clearEndpointUri: true,
+          clearLaunchToken: true,
+          clearPid: true,
+          errorMessage:
+              'Invalid remote endpoint: mobile mode requires an https:// URL without embedded credentials.',
+        ),
+      );
+      return;
+    }
+    _updateState(
+      _state.copyWith(
+        phase: DshRuntimePhase.ready,
+        endpointUri: endpointUri,
+        clearLaunchToken: true,
+        clearErrorMessage: true,
+        clearPid: true,
+      ),
+    );
+  }
+
+  /// Disconnects mobile mode explicitly (signed-out / user-initiated disconnect).
+  void disconnectMobile() {
+    if (_disposed || !_config.effectiveIsMobile) {
+      return;
+    }
+    _updateState(
+      _state.copyWith(
+        phase: DshRuntimePhase.disconnected,
+        clearEndpointUri: true,
+        clearLaunchToken: true,
+        clearErrorMessage: true,
+        clearPid: true,
+      ),
+    );
   }
 
   void _startMobileMode() {
@@ -611,6 +877,7 @@ class DshRuntimeSupervisor extends ChangeNotifier {
   Future<void> _startDesktopHost({
     required int epoch,
     required int restartCount,
+    required bool safeMode,
   }) async {
     if (_disposed || _stopping || epoch != _launchEpoch) {
       return;
@@ -623,11 +890,25 @@ class DshRuntimeSupervisor extends ChangeNotifier {
             : DshRuntimePhase.restarting,
         clearEndpointUri: true,
         clearErrorMessage: true,
+        clearRecoveryReason: true,
         restartCount: restartCount,
+        isSafeMode: safeMode,
+        uiReadyConfirmed: false,
       ),
     );
 
     try {
+      final userHomePath =
+          (_config.userHomeDir != null && _config.userHomeDir!.trim().isNotEmpty)
+          ? _config.userHomeDir!.trim()
+          : await _userHomeDirResolver();
+      final userHomeDir = Directory(userHomePath);
+
+      final manager = await _resolveSnapshotManager(userHomePath: userHomePath);
+      if (manager != null) {
+        await _refreshSnapshotsState(manager);
+      }
+
       final runtimeDir = resolveRuntimeDirectory();
       if (!runtimeDir.existsSync()) {
         throw StateError(
@@ -638,16 +919,13 @@ class DshRuntimeSupervisor extends ChangeNotifier {
       final metadata = DshRuntimeMetadata.tryLoad(runtimeDir);
       final nodeExecutable = resolveNodeExecutable(runtimeDir, metadata);
       final entrypoint = resolveHostEntrypoint(runtimeDir, metadata);
-      final userHomePath =
-          (_config.userHomeDir != null && _config.userHomeDir!.trim().isNotEmpty)
-          ? _config.userHomeDir!.trim()
-          : await _userHomeDirResolver();
-      final userHomeDir = Directory(userHomePath);
 
       await prepareUserHome(
         runtimeDir: runtimeDir,
         userHomeDir: userHomeDir,
       );
+
+      await _clearLoopbackCookiesSafe();
 
       final port = await _portPicker();
       if (port <= 0 || port > 65535) {
@@ -691,6 +969,7 @@ class DshRuntimeSupervisor extends ChangeNotifier {
           '$port',
           '--home',
           userHomeDir.path,
+          if (safeMode) '--safe-mode',
         ],
         workingDirectory: runtimeDir.path,
         environment: processEnv,
@@ -776,7 +1055,9 @@ class DshRuntimeSupervisor extends ChangeNotifier {
           clearEndpointUri: true,
           clearLaunchToken: true,
           clearPid: true,
+          uiReadyConfirmed: false,
           errorMessage: message,
+          recoveryReason: message,
         ),
       );
     }
@@ -895,15 +1176,44 @@ class DshRuntimeSupervisor extends ChangeNotifier {
 
     _appendLog('[supervisor] DSH host exited unexpectedly (code $exitCode).');
 
+    if (_config.crashWindow > Duration.zero && _config.maxCrashesInWindow > 0) {
+      final now = _clock();
+      final cutoff = now.subtract(_config.crashWindow);
+      _crashTimestamps.removeWhere((ts) => ts.isBefore(cutoff));
+      _crashTimestamps.add(now);
+      if (_crashTimestamps.length >= _config.maxCrashesInWindow) {
+        final reason =
+            'DSH runtime crashed ${_crashTimestamps.length} times within '
+            '${_config.crashWindow.inSeconds}s (crash-loop watchdog). '
+            'Roll back to Last Known Good or enter Safe Mode.';
+        _appendLog('[supervisor] $reason');
+        _updateState(
+          _state.copyWith(
+            phase: DshRuntimePhase.error,
+            clearEndpointUri: true,
+            clearLaunchToken: true,
+            clearPid: true,
+            uiReadyConfirmed: false,
+            errorMessage: reason,
+            recoveryReason: reason,
+          ),
+        );
+        return;
+      }
+    }
+
     if (currentRestartCount >= _config.maxRestarts) {
+      final reason =
+          'DSH runtime exited unexpectedly (code $exitCode) and exceeded max restarts (${_config.maxRestarts}).';
       _updateState(
         _state.copyWith(
           phase: DshRuntimePhase.error,
           clearEndpointUri: true,
           clearLaunchToken: true,
           clearPid: true,
-          errorMessage:
-              'DSH runtime exited unexpectedly (code $exitCode) and exceeded max restarts (${_config.maxRestarts}).',
+          uiReadyConfirmed: false,
+          errorMessage: reason,
+          recoveryReason: reason,
         ),
       );
       return;
@@ -919,17 +1229,38 @@ class DshRuntimeSupervisor extends ChangeNotifier {
         phase: DshRuntimePhase.restarting,
         clearEndpointUri: true,
         clearPid: true,
+        uiReadyConfirmed: false,
         restartCount: nextAttempt,
       ),
     );
 
     await _delayFn(Duration(milliseconds: backoffMs));
-    await _startDesktopHost(epoch: epoch, restartCount: nextAttempt);
+    await _startDesktopHost(
+      epoch: epoch,
+      restartCount: nextAttempt,
+      safeMode: _state.isSafeMode,
+    );
   }
 
   /// Stops any running DSH child process using SIGTERM followed by SIGKILL
   /// after [DshRuntimeConfig.shutdownGracePeriod].
   Future<void> stop() async {
+    await _stopActiveProcessOnly();
+
+    if (!_disposed) {
+      _updateState(
+        _state.copyWith(
+          phase: DshRuntimePhase.stopped,
+          clearEndpointUri: true,
+          clearLaunchToken: true,
+          clearPid: true,
+          uiReadyConfirmed: false,
+        ),
+      );
+    }
+  }
+
+  Future<void> _stopActiveProcessOnly() async {
     _stopping = true;
     _launchEpoch++;
 
@@ -944,16 +1275,64 @@ class DshRuntimeSupervisor extends ChangeNotifier {
     if (process != null) {
       await _terminateProcess(process);
     }
+  }
 
-    if (!_disposed) {
+  Future<void> _clearLoopbackCookiesSafe() async {
+    final cleaner = _clearLoopbackCookiesFn ?? defaultClearLoopbackCookies;
+    try {
+      await cleaner();
+    } catch (error, stackTrace) {
+      debugPrint('[supervisor] clearLoopbackCookies error: $error\n$stackTrace');
+    }
+  }
+
+  Future<ProfileSnapshotManager?> _resolveSnapshotManager({
+    String? userHomePath,
+  }) async {
+    if (_snapshotManager != null) {
+      return _snapshotManager;
+    }
+    if (_resolvedSnapshotManager != null) {
+      return _resolvedSnapshotManager;
+    }
+    if (_config.effectiveIsMobile) {
+      return null;
+    }
+    try {
+      final resolvedHome =
+          userHomePath ??
+          _state.userHomeDir ??
+          ((_config.userHomeDir != null &&
+                  _config.userHomeDir!.trim().isNotEmpty)
+              ? _config.userHomeDir!.trim()
+              : await _userHomeDirResolver());
+      _resolvedSnapshotManager = ProfileSnapshotManager(
+        userHomeDir: resolvedHome,
+        clock: _clock,
+      );
+      return _resolvedSnapshotManager;
+    } catch (error, stackTrace) {
+      debugPrint('[supervisor] snapshot manager resolution failed: $error\n$stackTrace');
+      return null;
+    }
+  }
+
+  Future<void> _refreshSnapshotsState(ProfileSnapshotManager manager) async {
+    try {
+      final snapshots = await manager.listSnapshots();
+      final lkg = await manager.getLkgSnapshot();
+      if (_disposed) {
+        return;
+      }
       _updateState(
         _state.copyWith(
-          phase: DshRuntimePhase.stopped,
-          clearEndpointUri: true,
-          clearLaunchToken: true,
-          clearPid: true,
+          snapshots: snapshots,
+          lkgSnapshotId: lkg?.snapshotId,
+          clearLkgSnapshotId: lkg == null,
         ),
       );
+    } catch (error, stackTrace) {
+      debugPrint('[supervisor] refresh snapshots failed: $error\n$stackTrace');
     }
   }
 

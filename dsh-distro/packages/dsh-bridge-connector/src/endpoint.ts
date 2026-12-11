@@ -1,4 +1,4 @@
-import { validateServiceUrl } from '@ai-workspace-lab/dsh-svcplus-account'
+import { validateServiceUrl } from '@ai-workspace-lab/dsh-xworkmate-account'
 
 export class BridgeEndpointError extends Error {
   readonly code = 'invalid_bridge_endpoint'

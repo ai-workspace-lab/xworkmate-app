@@ -1,4 +1,4 @@
-import { redactSecrets } from '@ai-workspace-lab/dsh-svcplus-account'
+import { redactSecrets } from '@ai-workspace-lab/dsh-xworkmate-account'
 import { resolveManagedBridgeRpcEndpoint } from './endpoint.js'
 import type { BridgeRpcCallOptions, JsonRpcRequest, JsonRpcResponse } from './types.js'
 

@@ -37,10 +37,12 @@ That shapes the spec:
 | Package | `xworkmate` |
 | RPM package name | `xworkmate` |
 
-One-time setup: create the project on OBS and add the build targets you want
-(openSUSE Tumbleweed / Leap, Fedora, RHEL). The publishing script creates the
-*package* inside the project automatically if it does not exist yet; it does not
-create the project or choose its repositories.
+One-time setup: create the project on OBS. The publishing script creates the
+*package* inside the project automatically if it does not exist yet. If the
+project meta has **no** `<repository>` entries (common for a brand-new home
+project), `scripts/ci/publish_obs_package.sh` adds default x86_64 targets for
+openSUSE Tumbleweed, Leap 15.6, and Fedora 41 on the first osc publish. It never
+removes or rewrites repositories you already configured.
 
 ---
 

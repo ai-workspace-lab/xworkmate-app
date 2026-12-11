@@ -1,0 +1,119 @@
+{
+  "name": "dsh-mobile-plugin",
+  "version": "0.5.160",
+  "description": "Mobile API (/api/mobile/v1) and XConnect Gateway adapter for XWorkmate DSH distro",
+  "license": "MIT",
+  "icon": "./icon.png",
+  "engines": {
+    "dsh": ">=0.2.0-0"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "bin": {
+    "dsh-mobile-plugin": "host.js",
+    "dsh-mobile-plugin-pair": "lib/cli/pair.cjs"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ai-workspace-lab/dsh-mobile-plugin.git"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek-harness-plugin",
+    "cordis-plugin",
+    "plugin",
+    "mobile",
+    "remote-control",
+    "headless",
+    "relay",
+    "tunnel",
+    "lan",
+    "android",
+    "ios"
+  ],
+  "files": [
+    "host.js",
+    "cordis.patch.yml",
+    "cordis.mobile-host.yml",
+    "config/**/*.yml",
+    "config/**/skills/**",
+    "lib/**/*.js",
+    "lib/**/*.cjs",
+    "lib/**/*.html",
+    "lib/**/package.json",
+    "native/**",
+    "dsh-mobile-credentials",
+    "locale/*.json",
+    "icon.png",
+    "skills/**",
+    "extensions/**",
+    "extension-registry/index.json",
+    "docs/extension-authoring.md",
+    "docs/chat-embed.md",
+    "docs/extension-sample/**",
+    "README.md"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "scripts": {
+    "start": "node host.js",
+    "test": "node --test test/xconnect-gateway-adapter.test.cjs test/assembly-layer.test.cjs test/status-view.test.cjs"
+  },
+  "dependencies": {
+    "bonjour-service": "1.4.4",
+    "qrcode": "1.5.4",
+    "ws": "8.23.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1 || >=4.0.1-rc.1 <4.0.2-0 || >=4.0.5-alpha.1 <4.0.6-0 || >=4.0.6-alpha.1 <4.0.7-0 || >=4.2.0-alpha.1 <4.2.1-0",
+    "@deepseek-ai/dsh-client-locale": "^0.1.1-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.2 || ^0.2.2-rc.1 || ^0.2.3-alpha.1",
+    "@deepseek-ai/dsh-settings": "^0.1.1-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.2 || ^0.2.2-rc.1 || ^0.2.3-alpha.1",
+    "@deepseek-ai/dsh-tools": "^0.1.1-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.2 || ^0.2.2-rc.1 || ^0.2.3-alpha.1",
+    "@deepseek-ai/schemastery": ">=3.18.1 || >=3.18.1-rc.1 <3.18.2-0 || >=3.18.5-alpha.1 <3.18.6-0 || >=3.18.6-alpha.1 <3.18.7-0 || >=3.20.0-alpha.1 <3.20.1-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "builtIn": true,
+    "removable": false,
+    "userToggleable": true,
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
+    }
+  },
+  "dshMobileReleaseNotes": {
+    "version": "0.5.160",
+    "kinds": [
+      "fix"
+    ],
+    "notes": {
+      "zh-Hans": "- 修复 DSH 部署在网关子路径下时控制台面板读不到数据的问题：状态、配对、设备列表，以及 AI 网络排查和插件更新页都能正常显示了。面板现在会按自己所在的地址去请求接口，不再跑到域名根目录。",
+      "zh-Hant": "- 修正 DSH 部署在閘道子路徑下時控制台面板讀不到資料的問題：狀態、配對、裝置清單，以及 AI 網路排查與外掛更新頁都能正常顯示。面板現在會依自己所在的位址去請求介面，不再跑到網域根目錄。",
+      "en": "- Fixed the console panel showing no data when DSH is deployed under a gateway subpath: status, pairing, device list, plus AI network diagnosis and the plugin update page now load correctly. The panel now requests its APIs relative to its own address instead of the domain root.",
+      "ja": "- ゲートウェイのサブパス配下に DSH を導入した際、コントロールパネルにデータが表示されない問題を修正しました。ステータス、ペアリング、デバイス一覧に加え、AI ネットワーク診断とプラグイン更新ページも正常に表示されます。パネルは自身のアドレスに基づいて API を要求するようになり、ドメインのルートへ送信しなくなりました。",
+      "ko": "- 게이트웨이 하위 경로에 DSH를 배포했을 때 콘솔 패널에 데이터가 표시되지 않던 문제를 수정했습니다. 상태, 페어링, 기기 목록과 AI 네트워크 진단 및 플러그인 업데이트 페이지가 정상적으로 표시됩니다. 이제 패널은 도메인 루트가 아닌 자신의 주소를 기준으로 API를 요청합니다.",
+      "de": "- Behoben: Bei einer DSH-Installation unter einem Gateway-Unterpfad zeigte die Konsole keine Daten an. Status, Kopplung, Geräteliste sowie die KI-Netzwerkdiagnose und die Plugin-Aktualisierungsseite werden jetzt korrekt angezeigt. Die Konsole ruft ihre Schnittstellen nun relativ zur eigenen Adresse auf statt zum Domain-Stammverzeichnis.",
+      "es": "- Se corrigió que el panel de control no mostrara datos cuando DSH se instala bajo una subruta de la pasarela: el estado, el emparejamiento, la lista de dispositivos y el diagnóstico de red con IA y la página de actualización del complemento ahora se muestran correctamente. El panel solicita sus interfaces en relación con su propia dirección, no con la raíz del dominio.",
+      "fr": "- Correction du panneau de configuration qui n'affichait aucune donnée lorsque DSH est déployé sous un sous-chemin de la passerelle : l'état, l'appairage, la liste des appareils, ainsi que le diagnostic réseau IA et la page de mise à jour du module s'affichent désormais correctement. Le panneau appelle ses API par rapport à sa propre adresse et non plus à la racine du domaine.",
+      "pt": "- Corrigido o painel de controle que não exibia dados quando o DSH é implantado em um subcaminho do gateway: status, pareamento, lista de dispositivos, além do diagnóstico de rede com IA e da página de atualização do plugin agora aparecem corretamente. O painel passou a chamar suas APIs em relação ao seu próprio endereço, em vez da raiz do domínio.",
+      "ru": "- Исправлена проблема, при которой панель управления не показывала данные при установке DSH во вложенном пути шлюза: состояние, сопряжение, список устройств, а также диагностика сети с ИИ и страница обновления плагина теперь отображаются корректно. Панель запрашивает свои API относительно собственного адреса, а не корня домена.",
+      "tr": "- Ağ geçidi alt yoluna kurulan DSH'de konsol panelinin veri göstermemesi sorunu düzeltildi: durum, eşleştirme, cihaz listesi ile AI ağ tanılama ve eklenti güncelleme sayfası artık düzgün görünüyor. Panel, API'lerini alan adı kökü yerine kendi adresine göre çağırıyor."
+    }
+  }
+}

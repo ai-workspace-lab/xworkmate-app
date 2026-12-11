@@ -90,8 +90,12 @@ with `PPA_SERIES="jammy:22.04 noble:24.04 resolute:26.04 stonking:26.10"`.
 
 ## 4. What CI does
 
-GitHub Actions is the build and upload path for this PPA. Do not use the legacy
-Launchpad recipe to build or publish packages. The workflow passes the ordered
+GitHub Actions is the build and upload path for this PPA. Do **not** use the
+legacy Launchpad recipe [`xworkmate-app-daily`](https://code.launchpad.net/~ai-workspace-lab/+recipe/xworkmate-app-daily)
+to build or publish packages: that recipe builds from git only and never embeds
+`payload.tar.gz`, so every binary build fails with
+`ERROR: payload.tar.gz is missing`. Keep the recipe's **Build daily** schedule disabled
+so it cannot supersede CI uploads with payload-less source packages. The workflow passes the ordered
 `PPA_SERIES` list to the Linux source-package step so each release is built
 once for every supported Ubuntu series. The upstream version remains `1.2.0`.
 
