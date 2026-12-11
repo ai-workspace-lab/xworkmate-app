@@ -24,6 +24,8 @@ class XWorkmateShellApp extends StatefulWidget {
     this.initialMobileNeedsYou = const <MobileNeedsYouItem>[],
     this.initialMobileSessions = const <MobileSessionSummary>[],
     this.autoStart = true,
+    this.uiReadyTimeout = const Duration(seconds: 15),
+    this.onExportDiagnostics,
   });
 
   final DshRuntimeSupervisor? supervisor;
@@ -33,6 +35,8 @@ class XWorkmateShellApp extends StatefulWidget {
   final List<MobileNeedsYouItem> initialMobileNeedsYou;
   final List<MobileSessionSummary> initialMobileSessions;
   final bool autoStart;
+  final Duration uiReadyTimeout;
+  final ShellExportDiagnosticsHandler? onExportDiagnostics;
 
   @override
   State<XWorkmateShellApp> createState() => _XWorkmateShellAppState();
@@ -54,6 +58,11 @@ class _XWorkmateShellAppState extends State<XWorkmateShellApp> {
     _ownsSupervisor = widget.supervisor == null;
     _supervisor = widget.supervisor ?? DshRuntimeSupervisor();
     _nativeBridge = widget.nativeBridge ?? NativeBridgeDispatcher();
+    _nativeBridge.bindLifecycleHandlers(
+      onUiReady: () => unawaited(_supervisor.reportUiReady()),
+      onEnterSafeMode: () => unawaited(_supervisor.restartInSafeMode()),
+      onTriggerRollbackLkg: () => unawaited(_supervisor.rollbackToLkg()),
+    );
 
     _lifecycleListener = AppLifecycleListener(
       onExitRequested: () async {
@@ -167,6 +176,8 @@ class _XWorkmateShellAppState extends State<XWorkmateShellApp> {
               supervisor: _supervisor,
               nativeBridge: _nativeBridge,
               webViewBuilder: widget.webViewBuilder,
+              uiReadyTimeout: widget.uiReadyTimeout,
+              onExportDiagnostics: widget.onExportDiagnostics,
             ),
     );
   }

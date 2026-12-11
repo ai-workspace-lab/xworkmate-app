@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import 'package:xworkmate/shell/dsh_runtime_supervisor.dart';
 import 'package:xworkmate/shell/native_bridge.dart';
+import 'package:xworkmate/shell/profile_snapshot_manager.dart';
 import 'package:xworkmate/shell/shell_app.dart';
 import 'package:xworkmate/shell/shell_webview_page.dart';
 
@@ -218,6 +221,304 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    testWidgets('renders safe mode banner and exits safe mode via shell_exit_safe_mode_button', (
+      tester,
+    ) async {
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 50125,
+        tokenGenerator: () => 'safe-mode-token',
+        delayFn: (_) async {},
+      );
+      addTearDown(supervisor.dispose);
+
+      await tester.pumpWidget(
+        XWorkmateShellApp(
+          supervisor: supervisor,
+          autoStart: false,
+          webViewBuilder: (_, _, _, _) =>
+              const SizedBox(key: Key('shell_webview')),
+        ),
+      );
+
+      await tester.runAsync(() => supervisor.start(safeMode: true));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('shell_safe_mode_banner')), findsOneWidget);
+      expect(
+        find.byKey(const Key('shell_exit_safe_mode_button')),
+        findsOneWidget,
+      );
+      expect(runner.calls.last.arguments, contains('--safe-mode'));
+
+      await tester.tap(find.byKey(const Key('shell_exit_safe_mode_button')));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(supervisor.state.isSafeMode, isFalse);
+      expect(find.byKey(const Key('shell_safe_mode_banner')), findsNothing);
+      expect(runner.calls.last.arguments, isNot(contains('--safe-mode')));
+    });
+
+    testWidgets('renders ShellRecoveryView with LKG rollback, snapshot timeline, safe mode, and diagnostics export', (
+      tester,
+    ) async {
+      final profileDir = Directory('${homeDir.path}/profiles/xworkmate-distro')
+        ..createSync(recursive: true);
+      final pkgFile = File('${profileDir.path}/package.json')
+        ..writeAsStringSync('{"dependencies":{"dshmarket":"1.85.1"}}');
+
+      final snapshotManager = ProfileSnapshotManager(userHomeDir: homeDir.path);
+      final lkg = await snapshotManager.captureLkgIfChanged();
+      expect(lkg, isNotNull);
+
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 50126,
+        tokenGenerator: () => 'recovery-view-token',
+        delayFn: (_) async {},
+        snapshotManager: snapshotManager,
+      );
+      addTearDown(supervisor.dispose);
+
+      var exportInvoked = false;
+
+      await tester.pumpWidget(
+        XWorkmateShellApp(
+          supervisor: supervisor,
+          autoStart: false,
+          onExportDiagnostics: (context, sup) async {
+            exportInvoked = true;
+            await sup.exportDiagnostics('${tempRoot.path}/exported-diag.zip');
+          },
+          webViewBuilder: (_, _, _, _) =>
+              const SizedBox(key: Key('shell_webview')),
+        ),
+      );
+
+      await tester.runAsync(() => supervisor.start());
+      await tester.pumpAndSettle();
+
+      // Corrupt profile and trigger HTTP 431 WebView failure.
+      pkgFile.writeAsStringSync('{"dependencies":{"broken":"9.9.9"}}');
+      supervisor.reportWebViewFailure(
+        reason: 'Request Header Fields Too Large',
+        httpStatusCode: 431,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('shell_error_view')), findsOneWidget);
+      expect(find.byKey(const Key('shell_recovery_view')), findsOneWidget);
+      expect(find.byKey(const Key('shell_retry_button')), findsOneWidget);
+      expect(find.byKey(const Key('shell_rollback_lkg_button')), findsOneWidget);
+      expect(find.byKey(const Key('shell_safe_mode_button')), findsOneWidget);
+      expect(
+        find.byKey(const Key('shell_snapshot_timeline_list')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(Key('shell_snapshot_rollback_${lkg!.snapshotId}')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('shell_export_diagnostics_button')),
+        findsOneWidget,
+      );
+
+      // Export diagnostics button works.
+      await tester.tap(find.byKey(const Key('shell_export_diagnostics_button')));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      expect(exportInvoked, isTrue);
+      expect(File('${tempRoot.path}/exported-diag.zip').existsSync(), isTrue);
+
+      // Rollback LKG restores package.json and returns to ready WebView.
+      await tester.tap(find.byKey(const Key('shell_rollback_lkg_button')));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(supervisor.state.phase, DshRuntimePhase.ready);
+      expect(pkgFile.readAsStringSync(), contains('dshmarket'));
+      expect(find.byKey(const Key('shell_webview')), findsOneWidget);
+    });
+
+    testWidgets('XWorkmateShellApp wires NativeBridgeDispatcher lifecycle methods to supervisor', (
+      tester,
+    ) async {
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+      final bridge = NativeBridgeDispatcher(operatingSystem: 'macos');
+
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 50127,
+        tokenGenerator: () => 'bridge-wire-token',
+        delayFn: (_) async {},
+      );
+      addTearDown(supervisor.dispose);
+
+      await tester.pumpWidget(
+        XWorkmateShellApp(
+          supervisor: supervisor,
+          nativeBridge: bridge,
+          webViewBuilder: (_, _, _, _) =>
+              const SizedBox(key: Key('shell_webview')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(supervisor.state.uiReadyConfirmed, isFalse);
+
+      final readyRes = await tester.runAsync(
+        () => bridge.dispatch(
+          jsonEncode(<String, dynamic>{'id': 1, 'method': 'reportUiReady'}),
+        ),
+      );
+      expect(readyRes?.ok, isTrue);
+      await tester.pumpAndSettle();
+      expect(supervisor.state.uiReadyConfirmed, isTrue);
+
+      final safeRes = await tester.runAsync(
+        () => bridge.dispatch(
+          jsonEncode(<String, dynamic>{'id': 2, 'method': 'enterSafeMode'}),
+        ),
+      );
+      expect(safeRes?.ok, isTrue);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+      expect(supervisor.state.isSafeMode, isTrue);
+      expect(find.byKey(const Key('shell_safe_mode_banner')), findsOneWidget);
+    });
+
+    test('ShellWebViewWatchdog reports HTTP 431, main-frame errors, and white-screen timeout', () async {
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 50128,
+        tokenGenerator: () => 'watchdog-token',
+        delayFn: (_) async {},
+      );
+      addTearDown(supervisor.dispose);
+
+      await supervisor.start();
+      final endpoint = supervisor.state.endpointUri!;
+
+      final watchdog = ShellWebViewWatchdog(
+        supervisor: supervisor,
+        endpointUri: endpoint,
+        uiReadyTimeout: const Duration(milliseconds: 30),
+      );
+      addTearDown(watchdog.dispose);
+
+      // Subresource error is ignored.
+      watchdog.handleWebResourceError(
+        const WebResourceError(
+          errorCode: -1,
+          description: 'subresource failed',
+          isForMainFrame: false,
+        ),
+      );
+      expect(supervisor.state.phase, DshRuntimePhase.ready);
+
+      // When uiReadyConfirmed happens before timeout, white-screen watchdog cancels.
+      watchdog.handlePageFinished(endpoint.toString());
+      await supervisor.reportUiReady();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(supervisor.state.phase, DshRuntimePhase.ready);
+
+      // Fresh launch without reportUiReady triggers white-screen watchdog.
+      await supervisor.retry();
+      final watchdog2 = ShellWebViewWatchdog(
+        supervisor: supervisor,
+        endpointUri: supervisor.state.endpointUri!,
+        uiReadyTimeout: const Duration(milliseconds: 25),
+      );
+      addTearDown(watchdog2.dispose);
+      watchdog2.handlePageFinished(supervisor.state.endpointUri!.toString());
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(supervisor.state.phase, DshRuntimePhase.error);
+      expect(supervisor.state.errorMessage, contains('white-screen watchdog'));
+
+      // HTTP 431 triggers error immediately.
+      await supervisor.retry();
+      final watchdog3 = ShellWebViewWatchdog(
+        supervisor: supervisor,
+        endpointUri: supervisor.state.endpointUri!,
+      );
+      addTearDown(watchdog3.dispose);
+      watchdog3.handleHttpError(
+        HttpResponseError(
+          response: WebResourceResponse(
+            uri: supervisor.state.endpointUri,
+            statusCode: 431,
+          ),
+        ),
+      );
+      expect(supervisor.state.phase, DshRuntimePhase.error);
+      expect(supervisor.state.errorMessage, contains('HTTP 431'));
+
+      // Main-frame WebResourceError triggers error immediately.
+      await supervisor.retry();
+      final watchdog4 = ShellWebViewWatchdog(
+        supervisor: supervisor,
+        endpointUri: supervisor.state.endpointUri!,
+      );
+      addTearDown(watchdog4.dispose);
+      watchdog4.handleWebResourceError(
+        const WebResourceError(
+          errorCode: -1004,
+          description: 'Connection refused',
+          isForMainFrame: true,
+        ),
+      );
+      expect(supervisor.state.phase, DshRuntimePhase.error);
+      expect(supervisor.state.errorMessage, contains('Connection refused'));
     });
   });
 }

@@ -453,6 +453,40 @@ importers:
         specifier: 0.1.42
         version: 0.1.42(973f79e9da67d7c5b2d723f7cb3c558f)
 
+  packages/dsh-profile-backup-rollback-and-cloud-sync:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: ~3.19.0
+        version: 3.19.0
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: ~4.1.0
+        version: 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.32
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.32)
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
+      tsdown:
+        specifier: ^0.22.2
+        version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/dsh-subagent-antigravity:
     dependencies:
       '@deepseek-ai/dsh-brand':
@@ -614,6 +648,9 @@ importers:
       '@ai-workspace-lab/dsh-nvidia-cloud-provider':
         specifier: workspace:*
         version: link:../packages/dsh-nvidia-cloud-provider
+      '@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync':
+        specifier: workspace:*
+        version: link:../packages/dsh-profile-backup-rollback-and-cloud-sync
       '@ai-workspace-lab/dsh-subagent-antigravity':
         specifier: workspace:*
         version: link:../packages/dsh-subagent-antigravity

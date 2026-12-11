@@ -390,6 +390,19 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
       'MIT License. Unified /acp/rpc managed bridge connector strictly bound to @ai-workspace-lab/dsh-xworkmate-account credentials.',
   },
   {
+    name: '@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync',
+    version: '0.1.0',
+    category: 'distro',
+    source: 'workspace',
+    license: 'MIT',
+    upstreamOwner: 'ai-workspace-lab',
+    upstreamRepository: 'https://github.com/ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync',
+    upstreamNoticeZh:
+      'MIT License。提供脱敏 Profile 快照备份、插件列表与版本导入导出、LKG 状态回滚及跨平台多账号云同步编排。',
+    upstreamNoticeEn:
+      'MIT License. Provides zero-secret profile snapshot backup, plugin list/version import-export, LKG state rollback, and multi-account cloud sync orchestration.',
+  },
+  {
     name: '@ai-workspace-lab/xworkmate-ui',
     version: '1.2.0',
     category: 'distro',
