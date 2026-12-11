@@ -34,7 +34,7 @@ export interface DistroInfoSummary {
 
 export const XWORKMATE_DISTRO_INFO: DistroInfoSummary = Object.freeze({
   name: 'XWorkmate',
-  version: '1.2.0',
+  version: '1.2.2',
   kernelVersion: '0.2.2-rc.5',
   license: 'Apache-2.0',
   repository: 'https://github.com/ai-workspace-lab/xworkmate-app',
@@ -45,7 +45,8 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   {
     name: '@ai-workspace-lab/dsh-aistudio-cloud-provider',
     version: '1.2.0',
-    category: 'provider',
+    category: 'distro',
+    source: 'workspace',
     license: 'Apache-2.0',
     upstreamOwner: 'AI Workspace Lab (XWorkmate)',
     upstreamRepository: 'https://github.com/ai-workspace-lab/xworkmate-app',

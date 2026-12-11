@@ -34,7 +34,7 @@ description: >-
 11. `@deepseek-ai/dsh-browser-use@0.2.2-rc.5`（Browser-Use 核心，由 `dsh-browser-use-bundle` 挂载）
 12. `@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.2-rc.5`（Playwright MCP，由 `dsh-browser-use-bundle` 挂载）
 
-### 2. XWorkmate 定制扩展插件（11 个，按依赖顺序安装）
+### 2. XWorkmate 定制扩展插件（按依赖顺序安装）
 
 > 优先从 npm 安装（已发布到 `@ai-workspace-lab/*` 后）；若当前尚未发布至 npm，请改从本地已构建目录 `dsh-distro/packages/` 安装（需先在 `dsh-distro` 目录执行 `pnpm run build`）。
 
@@ -45,10 +45,11 @@ description: >-
 5. `@ai-workspace-lab/dsh-xworkmate-account@0.1.0`（accounts.svc.plus 认证、TOTP MFA、凭据存储）
 6. `@ai-workspace-lab/dsh-bridge-connector@0.1.0`（统一 `/acp/rpc` 托管网桥连接器）
 7. `@ai-workspace-lab/dsh-xconnect-one@0.1.0`（XConnect-One 零信任组网远程连接）
-8. `@ai-workspace-lab/dsh-mobile-plugin@0.5.160`（本地目录名 `dsh-mobile-plugin`：**不要从 npm 装同名上游 WNLUO AI-HUB 版**；该版保留面板 UI，后端已替换为 XConnect Gateway `https://bridge.svc.plus/acp/rpc`）
-9. `@ai-workspace-lab/xworkmate-ui@1.2.0`（XWorkmate 品牌 Logo、亮/暗色 `--dsw-*` 主题 Token、设置 → 关于页与 27 个引用组件的上游声明及 SPDX 协议）
-10. `@ai-workspace-lab/xworkmate-ui@1.2.0`（左侧导航与 `Bot 团队` 场景目录、JSON 导入/导出、`/deja` 历史记忆总结模板、固定到首页、选择场景自动附加到任务会话，以及通过原生 `conversation.input.left` 插槽挂载在输入框左下工具栏「工作区内修改」右侧的「会话终端」快捷按钮，窄容器自动折叠为图标）
-11. `@ai-workspace-lab/xworkmate-ui@1.2.0`（挂载在输入框底部的可折叠、支持轮播的「✦ 灵感参考」模式面板：串联首页动态 4 槽位快捷卡与 `Bot 团队` 场景目录分页轮播，内置自动轮播/悬停暂停/分组标签/左右翻页/分页圆点与折叠状态持久化、原地替换/编辑自定义/导入导出/恢复默认与历史记忆总结模板抽屉，并在输入框上方按需显示「已附加场景」状态条 `AttachedScenarioBar`）
+8. `@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync@0.1.0`（独立仓库 `https://github.com/ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync`，内置脱敏 Profile 快照、导入/导出、状态回滚与多账号云同步）
+9. `@ai-workspace-lab/dsh-mobile-plugin@0.5.160`（本地目录名 `dsh-mobile-plugin`：**不要从 npm 装同名上游 WNLUO AI-HUB 版**；该版保留面板 UI，后端已替换为 XConnect Gateway `https://bridge.svc.plus/acp/rpc`）
+10. `@ai-workspace-lab/xworkmate-ui@1.2.0`（XWorkmate 品牌 Logo、亮/暗色 `--dsw-*` 主题 Token、设置 → 关于页与 27 个引用组件的上游声明及 SPDX 协议）
+11. `@ai-workspace-lab/xworkmate-ui@1.2.0`（左侧导航与 `Bot 团队` 场景目录、JSON 导入/导出、`/deja` 历史记忆总结模板、固定到首页、选择场景自动附加到任务会话，以及通过原生 `conversation.input.left` 插槽挂载在输入框左下工具栏「工作区内修改」右侧的「会话终端」快捷按钮，窄容器自动折叠为图标）
+12. `@ai-workspace-lab/xworkmate-ui@1.2.0`（挂载在输入框底部的可折叠、支持轮播的「✦ 灵感参考」模式面板：串联首页动态 4 槽位快捷卡与 `Bot 团队` 场景目录分页轮播，内置自动轮播/悬停暂停/分组标签/左右翻页/分页圆点与折叠状态持久化、原地替换/编辑自定义/导入导出/恢复默认与历史记忆总结模板抽屉，并在输入框上方按需显示「已附加场景」状态条 `AttachedScenarioBar`）
 
 ---
 

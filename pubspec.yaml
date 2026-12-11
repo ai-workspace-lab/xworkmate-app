@@ -2,8 +2,8 @@ name: xworkmate
 description: "XWorkmate desktop-first AI workspace shell."
 publish_to: 'none'
 
-version: 1.2.0+6
-build-date: 2026-12-07
+version: 1.2.2+7
+build-date: 2026-12-11
 build-id: da4fe36a
 
 environment:

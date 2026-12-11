@@ -3,6 +3,7 @@
 ## 核心架构
 
 - [移动端内核与服务端 PTY 引擎 ADR（Flutter + DSH + Xconnect-one + `dsh-mobile-plugin` + Orca 风格）](./mobile-xconnect-pty-architecture-adr.md)
+- [Profile 备份、状态回滚与多账号云同步 ADR（独立插件 `profile-backup-rollback-and-cloud-sync`）](./profile-backup-rollback-and-cloud-sync-adr.md)
 - [分层架构总览](./xworkmate-layered-architecture.md)
 - [核心模块清单（2026-04-13）](./xworkmate-core-module-inventory-2026-04-13.md)
 - [统一路由架构](./unified-routing-architecture.md)
