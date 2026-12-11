@@ -78,31 +78,61 @@ class ShellWebViewPage extends StatelessWidget {
     var text = document.body && document.body.innerText ? document.body.innerText.trim() : '';
     return text.length > 0;
   }
+  var observer = null;
+  var pollId = null;
+  function cleanup() {
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    if (pollId !== null) {
+      clearInterval(pollId);
+      pollId = null;
+    }
+  }
   function notify() {
     if (window.__xworkmateUiReadySent) return;
     if (!isRendered()) return;
     window.__xworkmateUiReadySent = true;
-    window.xworkmateNative.reportUiReady();
+    cleanup();
+    Promise.resolve(window.xworkmateNative.reportUiReady()).catch(function() {});
   }
   if (isRendered()) {
     notify();
     return;
   }
+  var startedAt = Date.now();
+  if (typeof setInterval === 'function') {
+    pollId = setInterval(function() {
+      if (window.__xworkmateUiReadySent || Date.now() - startedAt > 30000) {
+        cleanup();
+        return;
+      }
+      if (isRendered()) {
+        notify();
+      }
+    }, 250);
+  }
   if (typeof MutationObserver !== 'function') return;
-  var observer = new MutationObserver(function() {
+  observer = new MutationObserver(function() {
     if (isRendered()) {
-      observer.disconnect();
       notify();
     }
   });
+  var observeOpts = {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    characterData: true
+  };
   if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, observeOpts);
   } else if (typeof document.addEventListener === 'function') {
     document.addEventListener('DOMContentLoaded', function() {
       if (isRendered()) {
         notify();
-      } else if (document.body) {
-        observer.observe(document.body, { childList: true, subtree: true });
+      } else if (document.body && observer) {
+        observer.observe(document.body, observeOpts);
       }
     }, { once: true });
   }
