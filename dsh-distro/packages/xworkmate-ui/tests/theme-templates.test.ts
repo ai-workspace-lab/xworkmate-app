@@ -27,6 +27,23 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+function rgba(value: string): number[] {
+  if (value.startsWith('rgba(')) return value.slice(5, -1).split(',').map(Number)
+  if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`Expected a literal color, got ${value}`)
+  const rgb = value.slice(1).match(/../g)!.map((pair) => Number.parseInt(pair, 16))
+  return [...rgb, 1]
+}
+
+function contrast(foreground: string, background: number[]): number {
+  const luminance = (rgb: number[]) => rgb.slice(0, 3).reduce((sum, channel, i) => {
+    const srgb = channel / 255
+    const linear = srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+    return sum + linear * [0.2126, 0.7152, 0.0722][i]
+  }, 0)
+  const [a, b] = [luminance(rgba(foreground)), luminance(background)]
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
 describe('XWorkmate 3-family Theme Style Templates', () => {
   it('defines all 8 curated themes across Minimal/Work, CodeX, and Platform & Auto families', () => {
     expect(THEME_STYLE_FAMILIES.map((f) => f.id)).toEqual(['all', 'minimal', 'codex', 'platform'])
@@ -54,6 +71,89 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
       expect(css).toContain('--xw-accent-primary:')
       expect(css).toContain('body[data-ds-dark-theme]')
     }
+  })
+
+  it('draws eight distinct, self-contained preview scenes', () => {
+    const subjects = ['workspace', 'terminal', 'adaptive', 'tonal', 'mica', 'aqua', 'glass', 'dynamic']
+    CURATED_THEME_STYLE_TEMPLATES.forEach((template, i) => {
+      const svg = Buffer.from(template.coverImageUrl.split(',')[1], 'base64').toString('utf8')
+      expect(svg).toContain(`data-scene="${subjects[i]}"`)
+      expect(svg).not.toMatch(/<image|(?:href|src)="https?:|<foreignObject/)
+    })
+  })
+
+  it('pairs the complete supported DSH token set and applies scoped material rules', () => {
+    const expected = Object.keys(XWORKMATE_LIGHT_TOKENS).filter((key) => key.startsWith('--dsw-'))
+    expect(expected).toEqual(expect.arrayContaining([
+      '--dsw-alias-label-on-color', '--dsw-alias-interactive-bg-active',
+      '--dsw-specific-input-major', '--dsw-alias-markdown-code-block', '--dsw-alias-scrollbar-bg-l1',
+      '--dsw-focus-ring-color',
+    ]))
+    for (const template of CURATED_THEME_STYLE_TEMPLATES) {
+      expect(Object.keys(buildThemeStyleOverrides(template))).toEqual(expected)
+      expect(template.styleCss).not.toMatch(/\baside\b|\[class\*="sidebar"\]|\[role="dialog"\]/)
+    }
+    expect(expected).not.toContain('--dsw-radius-panel')
+    const byId = new Map(CURATED_THEME_STYLE_TEMPLATES.map((theme) => [theme.id, theme]))
+    expect(byId.get('codex-style')?.styleCss).toContain('monospace')
+    expect(byId.get('windows-fluent')?.styleCss).toContain('3px')
+    expect(byId.get('macos-native')?.styleCss).toContain('blur(20px) saturate(180%)')
+    expect(byId.get('ios-glass')?.styleCss).toContain('blur(24px) saturate(190%)')
+    expect(byId.get('android-material')?.lightTokens['--xw-radius-chip']).toBe('999px')
+  })
+
+  it('keeps curated text, selected navigation, controls and focus indicators above WCAG AA thresholds', () => {
+    const neutralSurfaces = ['canvas-bg', 'surface-primary', 'surface-secondary', 'surface-tertiary', 'sidebar-bg']
+    for (const template of CURATED_THEME_STYLE_TEMPLATES) {
+      for (const [mode, palette] of [['light', template.lightTokens], ['dark', template.darkTokens]] as const) {
+        const check = (foreground: string, background: string, minimum: number): void => {
+          const color = palette[`--xw-${foreground}`]
+          const surface = rgba(palette[`--xw-${background}`])
+          const canvas = rgba(palette['--xw-canvas-bg'])
+          const ratio = contrast(color, surface.slice(0, 3).map((channel, i) => (
+            channel * surface[3] + canvas[i] * (1 - surface[3])
+          )))
+          expect(ratio, `${template.id}/${mode}: ${foreground} on ${background}`).toBeGreaterThanOrEqual(minimum)
+        }
+        for (const foreground of ['text-primary', 'text-secondary', 'text-muted', 'accent-text']) {
+          for (const surface of neutralSurfaces) check(foreground, surface, 4.5)
+        }
+        check('accent-text', 'accent-muted', 4.5)
+        check('accent-foreground', 'button-fill', 4.5)
+        check('accent-foreground', 'button-hover', 4.5)
+        for (const foreground of ['focus-ring', 'control-border']) {
+          for (const surface of neutralSurfaces) check(foreground, surface, 3)
+        }
+        check('focus-ring', 'accent-muted', 3)
+        check('success', 'success-muted', 4.5)
+        check('danger', 'surface-secondary', 4.5)
+        check('warning', 'surface-secondary', 4.5)
+      }
+    }
+  })
+
+  it('keeps imported themes in the live registry and resolves persisted selections', () => {
+    const result = parseCustomThemeStyleTemplates(JSON.stringify({
+      id: 'custom-review', titleEn: 'Custom review', accentColor: '#266759',
+    }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const registry = createXWorkmateThemeStyleRegistry(CURATED_THEME_STYLE_TEMPLATES, 'minimal-work', 'macos')
+    const listener = vi.fn()
+    registry.subscribe(listener)
+    registry.setCustomTemplates!(result.templates)
+    registry.setActiveStyleId('custom-review')
+    expect(registry.getEffectiveStyle().effective.lightTokens['--xw-button-fill']).toBe('#266759')
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    const reloaded = createXWorkmateThemeStyleRegistry(CURATED_THEME_STYLE_TEMPLATES, 'custom-review', 'macos', result.templates)
+    expect(reloaded.getActiveStyleId()).toBe('custom-review')
+    reloaded.setCustomTemplates!([])
+    expect(reloaded.getActiveStyleId()).toBe('minimal-work')
+
+    const latePlugin = createXWorkmateThemeStyleRegistry(CURATED_THEME_STYLE_TEMPLATES, 'plugin-late', 'macos')
+    latePlugin.register({ ...result.templates[0], id: 'plugin-late' })
+    expect(latePlugin.getActiveStyleId()).toBe('plugin-late')
   })
 
   it('detects host platforms and resolves platform-auto cleanly to native platform themes', () => {
@@ -188,6 +288,11 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     expect(parsedAll.ok).toBe(true)
     if (parsedAll.ok) {
       expect(parsedAll.templates).toHaveLength(8)
+      expect(parsedAll.templates.find((item) => item.id === 'platform-auto')?.isAuto).toBe(true)
+      for (const template of CURATED_THEME_STYLE_TEMPLATES) {
+        expect(parsedAll.templates.find((item) => item.id === template.id)?.lightTokens).toEqual(template.lightTokens)
+        expect(parsedAll.templates.find((item) => item.id === template.id)?.darkTokens).toEqual(template.darkTokens)
+      }
     }
   })
 
@@ -225,6 +330,11 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
     expect(expandedHtml).toContain('data-xw-theme-card="platform-auto" data-xw-theme-family="platform" data-xw-theme-active="true"')
     expect(expandedHtml).toContain('自动匹配 iOS → iOS 玻璃主题')
     expect(expandedHtml).toContain('CodeX 极客终端')
+    expect(expandedHtml.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(expandedHtml).toContain('data-xw-theme-subtitle="true"')
+    expect(expandedHtml).toContain('background:#090A0D')
+    expect(expandedHtml).toContain('background:#181A20')
+    expect(expandedHtml).toContain('background:#10A37F')
     expect(expandedHtml).toContain('Google 主题风格')
     expect(expandedHtml).toContain('Windows 主题风格')
     expect(expandedHtml).toContain('macOS 主题风格')
@@ -235,8 +345,11 @@ describe('XWorkmate 3-family Theme Style Templates', () => {
       createElement(ThemeStyleCatalogSection, {
         locale: 'en',
         initialActiveStyleId: 'codex-style',
+        hostPlatform: 'linux',
       }),
     )
+    expect(standaloneHtml).toContain('Auto Google Web → Google M3')
+    expect(standaloneHtml).toContain('Precision Mono')
     expect(standaloneHtml).not.toContain('data-xw-appearance-themes="true"')
     expect(standaloneHtml).toContain('data-xw-theme-card="codex-style" data-xw-theme-family="codex" data-xw-theme-active="true"')
   })

@@ -86,7 +86,9 @@ describe('About page & dsh-distro plugin attributions', () => {
 
     expect(iconSvg).toContain('<svg')
     expect(ABOUT_PAGE_CSS).toContain('.xw-about-page')
-    expect(ABOUT_PAGE_CSS).toContain('body[data-ds-dark-theme]')
+    expect(ABOUT_PAGE_CSS).toContain('var(--xw-surface-primary')
+    expect(ABOUT_PAGE_CSS).toContain('var(--xw-text-secondary')
+    expect(ABOUT_PAGE_CSS).not.toContain('body[data-ds-dark-theme]')
 
     for (const html of [zhHtml, enHtml]) {
       expect(html).toContain(XWORKMATE_DISTRO_INFO.name)

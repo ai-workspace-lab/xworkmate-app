@@ -4,6 +4,8 @@
  * onto DeepSeek Harness `--dsw-*` theme variables.
  */
 
+import { buildTokenMapFromSeed } from './theme-palette.js'
+
 export type BrandColorScheme = 'light' | 'dark'
 
 export interface BrandMetadata {
@@ -26,98 +28,52 @@ export const XWORKMATE_BRAND_METADATA: BrandMetadata = Object.freeze({
   homepage: 'https://xworkmate.svc.plus',
 })
 
-/** Core palette tokens matching the XWorkmate light screenshot. */
-export const XWORKMATE_LIGHT_TOKENS: Readonly<Record<string, string>> = Object.freeze({
-  // XWorkmate semantic tokens
-  '--xw-sidebar-bg': '#F4F6FA',
-  '--xw-canvas-bg': '#FFFFFF',
-  '--xw-surface-primary': '#FFFFFF',
-  '--xw-surface-secondary': '#F4F6FA',
-  '--xw-surface-tertiary': '#E9EEF5',
-  '--xw-accent-primary': '#0B57D0',
-  '--xw-accent-hover': '#0842A0',
-  '--xw-accent-muted': '#E8F0FB',
-  '--xw-border-subtle': '#E4E8F0',
-  '--xw-border-strong': '#CBD5E1',
-  '--xw-text-primary': '#1C1B1F',
-  '--xw-text-secondary': '#667085',
-  '--xw-text-muted': '#98A1B2',
-  '--xw-success': '#34A853',
-  '--xw-success-muted': '#E6F4EA',
-  '--xw-warning': '#8F4A00',
-  '--xw-danger': '#C3655C',
-  '--xw-hover-bg': '#EAEEF6',
-
-  // DeepSeek Harness `--dsw-*` compatibility overrides
-  '--dsw-specific-sidebar-fill': '#F4F6FA',
-  '--dsw-alias-bg-base': '#FFFFFF',
-  '--dsw-alias-bg-layer-1': '#FFFFFF',
-  '--dsw-alias-bg-layer-2': '#F4F6FA',
-  '--dsw-alias-bg-layer-3': '#E9EEF5',
-  '--dsw-alias-brand-primary': '#0B57D0',
-  '--dsw-alias-button-info-fill': '#0B57D0',
-  '--dsw-alias-button-primary-fill': '#0B57D0',
-  '--dsw-alias-button-primary-hover': '#0842A0',
-  '--dsw-alias-link': '#0B57D0',
-  '--dsw-alias-border-l1': '#E4E8F0',
-  '--dsw-alias-border-l2': '#E4E8F0',
-  '--dsw-alias-border-l3': '#E4E8F0',
-  '--dsw-alias-border-l4': '#CBD5E1',
-  '--dsw-alias-label-primary': '#1C1B1F',
-  '--dsw-alias-label-secondary': '#667085',
-  '--dsw-alias-label-tertiary': '#98A1B2',
-  '--dsw-alias-state-business-primary': '#0B57D0',
-  '--dsw-alias-state-business-tertiary': '#E8F0FB',
-  '--dsw-specific-sidebar-nav-item-active': '#E8F0FB',
-  '--dsw-specific-sidebar-nav-item-active-accent': '#E8F0FB',
-  '--dsw-specific-sidebar-nav-item-hover': '#EAEEF6',
+export const XWORKMATE_LIGHT_TOKENS = buildTokenMapFromSeed('light', {
+  sidebarBg: '#F4F6FA',
+  canvasBg: '#FFFFFF',
+  surfacePrimary: '#FFFFFF',
+  surfaceSecondary: '#F4F6FA',
+  surfaceTertiary: '#E9EEF5',
+  accentPrimary: '#0B57D0',
+  accentHover: '#0842A0',
+  accentMuted: '#E8F0FB',
+  borderSubtle: '#E4E8F0',
+  borderStrong: '#CBD5E1',
+  textPrimary: '#1C1B1F',
+  textSecondary: '#535F73',
+  textMuted: '#586477',
+  hoverBg: '#EAEEF6',
+  success: '#236F3A',
+  successMuted: '#E6F4EA',
+  warning: '#8F4A00',
+  danger: '#A43936',
+  accentForeground: '#FFFFFF',
+  accentText: '#0842A0',
+  controlBorder: '#748197',
 })
 
-/** Dark mode token map preserving contrast and brand accent continuity. */
-export const XWORKMATE_DARK_TOKENS: Readonly<Record<string, string>> = Object.freeze({
-  // XWorkmate semantic tokens
-  '--xw-sidebar-bg': '#171C28',
-  '--xw-canvas-bg': '#141422',
-  '--xw-surface-primary': '#171C28',
-  '--xw-surface-secondary': '#1E2433',
-  '--xw-surface-tertiary': '#262D3F',
-  '--xw-accent-primary': '#4B8FE8',
-  '--xw-accent-hover': '#5B9BF0',
-  '--xw-accent-muted': '#1C3355',
-  '--xw-border-subtle': '#2A3244',
-  '--xw-border-strong': '#3A445C',
-  '--xw-text-primary': '#E6E1E5',
-  '--xw-text-secondary': '#B0B8C8',
-  '--xw-text-muted': '#8B95A8',
-  '--xw-success': '#5CB978',
-  '--xw-success-muted': '#1E3828',
-  '--xw-warning': '#E0AE5A',
-  '--xw-danger': '#EF9A9A',
-  '--xw-hover-bg': '#22293A',
-
-  // DeepSeek Harness `--dsw-*` compatibility overrides
-  '--dsw-specific-sidebar-fill': '#171C28',
-  '--dsw-alias-bg-base': '#141422',
-  '--dsw-alias-bg-layer-1': '#171C28',
-  '--dsw-alias-bg-layer-2': '#1E2433',
-  '--dsw-alias-bg-layer-3': '#262D3F',
-  '--dsw-alias-brand-primary': '#4B8FE8',
-  '--dsw-alias-button-info-fill': '#4B8FE8',
-  '--dsw-alias-button-primary-fill': '#4B8FE8',
-  '--dsw-alias-button-primary-hover': '#5B9BF0',
-  '--dsw-alias-link': '#4B8FE8',
-  '--dsw-alias-border-l1': '#2A3244',
-  '--dsw-alias-border-l2': '#2A3244',
-  '--dsw-alias-border-l3': '#2A3244',
-  '--dsw-alias-border-l4': '#3A445C',
-  '--dsw-alias-label-primary': '#E6E1E5',
-  '--dsw-alias-label-secondary': '#B0B8C8',
-  '--dsw-alias-label-tertiary': '#8B95A8',
-  '--dsw-alias-state-business-primary': '#4B8FE8',
-  '--dsw-alias-state-business-tertiary': '#1C3355',
-  '--dsw-specific-sidebar-nav-item-active': '#1C3355',
-  '--dsw-specific-sidebar-nav-item-active-accent': '#1C3355',
-  '--dsw-specific-sidebar-nav-item-hover': '#22293A',
+export const XWORKMATE_DARK_TOKENS = buildTokenMapFromSeed('dark', {
+  sidebarBg: '#171C28',
+  canvasBg: '#141422',
+  surfacePrimary: '#171C28',
+  surfaceSecondary: '#1E2433',
+  surfaceTertiary: '#262D3F',
+  accentPrimary: '#4B8FE8',
+  accentHover: '#5B9BF0',
+  accentMuted: '#1C3355',
+  borderSubtle: '#2A3244',
+  borderStrong: '#3A445C',
+  textPrimary: '#E6E1E5',
+  textSecondary: '#B0B8C8',
+  textMuted: '#AEB8CA',
+  hoverBg: '#22293A',
+  success: '#5CB978',
+  successMuted: '#1E3828',
+  warning: '#E0AE5A',
+  danger: '#EF9A9A',
+  accentForeground: '#111827',
+  accentText: '#A8CDFF',
+  controlBorder: '#78859D',
 })
 
 export interface BrandThemeTokenPair {
@@ -130,16 +86,7 @@ export interface BrandThemeTokenPair {
  */
 export const XWORKMATE_THEME_OVERRIDES: Readonly<Record<string, BrandThemeTokenPair>> = Object.freeze(
   Object.fromEntries(
-    [
-      '--dsw-alias-bg-base',
-      '--dsw-alias-bg-layer-1',
-      '--dsw-alias-bg-layer-2',
-      '--dsw-alias-border-l1',
-      '--dsw-alias-border-l2',
-      '--dsw-alias-brand-primary',
-      '--dsw-alias-label-primary',
-      '--dsw-alias-label-secondary',
-    ].map((key) => [
+    Object.keys(XWORKMATE_LIGHT_TOKENS).filter((key) => key.startsWith('--dsw-')).map((key) => [
       key,
       Object.freeze({
         light: XWORKMATE_LIGHT_TOKENS[key],

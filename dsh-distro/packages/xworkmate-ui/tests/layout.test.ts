@@ -26,6 +26,29 @@ afterEach(() => {
 })
 
 describe('../src/layout/index.js', () => {
+  it('inherits the selected dark palette for Bot Team and leaves native composer controls to DSH', () => {
+    const styleElement = { dataset: {}, textContent: '', remove: vi.fn() }
+    vi.stubGlobal('document', {
+      createElement: vi.fn().mockReturnValue(styleElement),
+      head: { appendChild: vi.fn() },
+    })
+    try {
+      apply({
+        slots: { inject: () => () => undefined, register: () => () => undefined },
+        layout: { selectPanel: vi.fn() },
+        get: () => undefined,
+        effect: (mount) => { mount() },
+      })
+      expect(styleElement.textContent).not.toMatch(/body\[data-ds-dark-theme\] \.xw-bot-team-panel/)
+      expect(styleElement.textContent).toMatch(/\.xw-panel-card\s*\{[^}]*var\(--xw-radius-card/)
+      expect(styleElement.textContent).toMatch(/\.xw-scenario-hover-sheet\s*\{[^}]*var\(--xw-surface-primary/)
+      expect(styleElement.textContent).toMatch(/\.xw-scenario-btn-primary\s*\{[^}]*var\(--xw-button-fill[^}]*var\(--xw-accent-foreground/)
+      expect(styleElement.textContent).not.toContain('[data-composer-card]')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('opens a bottom terminal using the composer slot’s session identity', () => {
     const openTab = vi.fn()
     const selectPanel = vi.fn()

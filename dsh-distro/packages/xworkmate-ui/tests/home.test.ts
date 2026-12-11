@@ -51,6 +51,28 @@ afterEach(() => {
 })
 
 describe('../src/home/index.js', () => {
+  it('uses the active palette for starter cards, the primary action, and keyboard focus', () => {
+    const styleElement = { dataset: {}, textContent: '', remove: vi.fn() }
+    vi.stubGlobal('document', {
+      createElement: vi.fn().mockReturnValue(styleElement),
+      head: { appendChild: vi.fn() },
+    })
+    try {
+      applyClient({
+        slots: { inject: () => () => undefined, register: () => () => undefined },
+        locale: { subscribe: () => () => undefined, getSnapshot: () => ({ active: 'en' }) },
+        get: () => undefined,
+        effect: (mount) => { mount() },
+      })
+      expect(styleElement.textContent).toMatch(/\.xw-starter-card:hover\s*\{[^}]*var\(--xw-shadow-raised/)
+      expect(styleElement.textContent).toMatch(/\.xw-home-primary-btn\s*\{[^}]*var\(--xw-accent-foreground/)
+      expect(styleElement.textContent).toMatch(/\.xw-carousel-dot:focus-visible\s*\{[^}]*var\(--xw-focus-ring/)
+      expect(styleElement.textContent).not.toMatch(/body\[data-ds-dark-theme\] \.xw-carousel-tab/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('defines the 4 distro starter cards wired to real plugins', () => {
     expect(XWORKMATE_HOME_STARTER_CARDS.map((card) => card.titleZh)).toEqual([
       '导入历史会话',
