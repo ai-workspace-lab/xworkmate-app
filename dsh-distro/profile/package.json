@@ -7,6 +7,7 @@
     "@ai-workspace-lab/dsh-browser-use-bundle": "workspace:*",
     "@ai-workspace-lab/dsh-connectors": "workspace:*",
     "@ai-workspace-lab/dsh-nvidia-cloud-provider": "workspace:*",
+    "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync": "workspace:*",
     "@ai-workspace-lab/dsh-subagent-antigravity": "workspace:*",
     "@ai-workspace-lab/dsh-xconnect-one": "workspace:*",
     "@ai-workspace-lab/dsh-xworkmate-account": "workspace:*",
@@ -38,6 +39,7 @@
         "@ai-workspace-lab/dsh-browser-use-bundle",
         "@goodandready/dsh-ollama-cloud-provider",
         "@ai-workspace-lab/dsh-nvidia-cloud-provider",
+        "@ai-workspace-lab/dsh-aistudio-cloud-provider",
         "@ai-workspace-lab/dsh-subagent-antigravity",
         "@deepseek-ai/dsh-subagent-claude-code",
         "@ai-workspace-lab/dsh-connectors",
@@ -50,9 +52,8 @@
         "@ai-workspace-lab/dsh-xworkmate-account",
         "@ai-workspace-lab/dsh-bridge-connector",
         "@ai-workspace-lab/dsh-xconnect-one",
+        "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync",
         "dsh-mobile-plugin",
-        "@ai-workspace-lab/xworkmate-ui",
-        "@ai-workspace-lab/xworkmate-ui",
         "@ai-workspace-lab/xworkmate-ui"
       ]
     }

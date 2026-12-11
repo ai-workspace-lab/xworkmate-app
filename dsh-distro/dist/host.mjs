@@ -36,12 +36,21 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const RUNTIME_DIR = resolve(__dirname, '..')
 const UNDECIDED_BUILD = 'set this to true or false'
 
-function parseArgs(argv) {
+function isTruthyEnvFlag(value) {
+  if (typeof value !== 'string') {
+    return false
+  }
+  const normalized = value.trim().toLowerCase()
+  return normalized === '1' || normalized === 'true'
+}
+
+export function parseArgs(argv = process.argv.slice(2)) {
   const opts = {
     host: process.env.DSH_HOST || '127.0.0.1',
     port: Number.parseInt(process.env.DSH_PORT || '19387', 10),
     profile: process.env.DSH_PROFILE || 'xworkmate-distro',
     home: process.env.DSH_HOME?.trim() || '',
+    safeMode: isTruthyEnvFlag(process.env.DSH_SAFE_MODE),
   }
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -59,6 +68,8 @@ function parseArgs(argv) {
     } else if (arg === '--home' && next) {
       opts.home = next
       i += 1
+    } else if (arg === '--safe-mode') {
+      opts.safeMode = true
     }
   }
 
@@ -66,6 +77,21 @@ function parseArgs(argv) {
     throw new Error(`Invalid port: ${opts.port}`)
   }
   return opts
+}
+
+export function buildDshSpawnArgs(opts, dshBin) {
+  const effectiveProfile = opts.safeMode ? `${opts.profile}-safe` : opts.profile
+  return [
+    '--max-http-header-size=131072',
+    dshBin,
+    '--profile',
+    effectiveProfile,
+    '--no-open',
+    '--host',
+    opts.host,
+    '--port',
+    String(opts.port),
+  ]
 }
 
 function ensureSymlink(target, linkPath) {
@@ -104,13 +130,24 @@ function resolveDependencyMap(deps, bundledNodeModules) {
   return resolved
 }
 
+function buildBundledProfilePackageJson(bundledPkgPath, bundledNodeModules) {
+  const bundledPkg = JSON.parse(readFileSync(bundledPkgPath, 'utf8'))
+  const bundledDeps = resolveDependencyMap(bundledPkg.dependencies, bundledNodeModules)
+  const bundledBundles = Array.isArray(bundledPkg?.dsh?.profile?.bundles)
+    ? [...bundledPkg.dsh.profile.bundles]
+    : []
+  return { bundledPkg, bundledDeps, bundledBundles }
+}
+
 export function syncProfilePackageJson(
   bundledPkgPath,
   targetPkgPath,
   bundledNodeModules = join(dirname(bundledPkgPath), 'node_modules'),
 ) {
-  const bundledPkg = JSON.parse(readFileSync(bundledPkgPath, 'utf8'))
-  const bundledDeps = resolveDependencyMap(bundledPkg.dependencies, bundledNodeModules)
+  const { bundledPkg, bundledDeps, bundledBundles } = buildBundledProfilePackageJson(
+    bundledPkgPath,
+    bundledNodeModules,
+  )
 
   let existingPkg = null
   if (existsSync(targetPkgPath)) {
@@ -131,9 +168,6 @@ export function syncProfilePackageJson(
     }
   }
 
-  const bundledBundles = Array.isArray(bundledPkg?.dsh?.profile?.bundles)
-    ? bundledPkg.dsh.profile.bundles
-    : []
   const existingBundles = Array.isArray(existingPkg?.dsh?.profile?.bundles)
     ? existingPkg.dsh.profile.bundles
     : []
@@ -307,7 +341,7 @@ export function syncProfileAllowBuilds(sourceWorkspaceYamlPath, targetWorkspaceY
   }
 }
 
-function syncProfileNodeModules(bundledNodeModules, targetNodeModules) {
+export function syncProfileNodeModules(bundledNodeModules, targetNodeModules) {
   try {
     const st = lstatSync(targetNodeModules)
     if (st.isSymbolicLink()) {
@@ -321,7 +355,36 @@ function syncProfileNodeModules(bundledNodeModules, targetNodeModules) {
   for (const entry of readdirSync(bundledNodeModules, { withFileTypes: true })) {
     const srcEntry = join(bundledNodeModules, entry.name)
     const dstEntry = join(targetNodeModules, entry.name)
-    if (entry.name.startsWith('@') && entry.isDirectory()) {
+    if (entry.name === '.bin' && entry.isDirectory()) {
+      // Keep .bin as a real directory with copied shims so runtime installs
+      // in $DSH_HOME never write back into the read-only bundled .app tree.
+      try {
+        const dstStat = lstatSync(dstEntry)
+        if (dstStat.isSymbolicLink() || !dstStat.isDirectory()) {
+          rmSync(dstEntry, { recursive: true, force: true })
+        }
+      } catch {
+        // Missing .bin directory, create below.
+      }
+      mkdirSync(dstEntry, { recursive: true })
+      for (const binEntry of readdirSync(srcEntry, { withFileTypes: true })) {
+        if (binEntry.isDirectory()) {
+          continue
+        }
+        const srcBin = join(srcEntry, binEntry.name)
+        const dstBin = join(dstEntry, binEntry.name)
+        let dstExists = false
+        try {
+          lstatSync(dstBin)
+          dstExists = true
+        } catch {
+          dstExists = false
+        }
+        if (!dstExists && existsSync(srcBin)) {
+          copyFileSync(srcBin, dstBin)
+        }
+      }
+    } else if (entry.name.startsWith('@') && entry.isDirectory()) {
       try {
         const dstStat = lstatSync(dstEntry)
         if (dstStat.isSymbolicLink()) {
@@ -340,7 +403,7 @@ function syncProfileNodeModules(bundledNodeModules, targetNodeModules) {
   }
 }
 
-export function ensureProfileBootReady(dshHome, profileName, runtimeDir = RUNTIME_DIR) {
+function resolveBundledProfilePaths(runtimeDir) {
   const bundledProfileDir = join(runtimeDir, 'profile')
   const bundledPkgJson = join(bundledProfileDir, 'package.json')
   const bundledCordisYml = join(bundledProfileDir, 'cordis.yml')
@@ -352,6 +415,27 @@ export function ensureProfileBootReady(dshHome, profileName, runtimeDir = RUNTIM
   if (!existsSync(bundledPkgJson) || !existsSync(bundledNodeModules)) {
     throw new Error(`Bundled profile is incomplete under ${bundledProfileDir}`)
   }
+
+  return {
+    bundledProfileDir,
+    bundledPkgJson,
+    bundledCordisYml,
+    bundledPatchYml,
+    bundledCompatJson,
+    bundledNodeModules,
+    bundledWorkspaceYaml,
+  }
+}
+
+export function ensureProfileBootReady(dshHome, profileName, runtimeDir = RUNTIME_DIR) {
+  const {
+    bundledPkgJson,
+    bundledCordisYml,
+    bundledPatchYml,
+    bundledCompatJson,
+    bundledNodeModules,
+    bundledWorkspaceYaml,
+  } = resolveBundledProfilePaths(runtimeDir)
 
   const targetProfileDir = join(dshHome, 'profiles', profileName)
   mkdirSync(targetProfileDir, { recursive: true })
@@ -382,6 +466,53 @@ export function ensureProfileBootReady(dshHome, profileName, runtimeDir = RUNTIM
   return targetProfileDir
 }
 
+export function ensureSafeModeProfile(dshHome, profileName, runtimeDir = RUNTIME_DIR) {
+  const {
+    bundledPkgJson,
+    bundledCordisYml,
+    bundledCompatJson,
+    bundledNodeModules,
+    bundledWorkspaceYaml,
+  } = resolveBundledProfilePaths(runtimeDir)
+
+  const safeProfileDir = join(dshHome, 'profiles', `${profileName}-safe`)
+  mkdirSync(safeProfileDir, { recursive: true })
+
+  const { bundledPkg, bundledDeps, bundledBundles } = buildBundledProfilePackageJson(
+    bundledPkgJson,
+    bundledNodeModules,
+  )
+  const safePkg = {
+    ...bundledPkg,
+    dependencies: bundledDeps,
+    dsh: {
+      ...(bundledPkg.dsh ?? {}),
+      profile: {
+        ...(bundledPkg.dsh?.profile ?? {}),
+        bundles: bundledBundles,
+      },
+    },
+  }
+  writeFileSync(join(safeProfileDir, 'package.json'), JSON.stringify(safePkg, null, 2) + '\n', 'utf8')
+
+  const safeWorkspaceYaml = join(safeProfileDir, 'pnpm-workspace.yaml')
+  rmSync(safeWorkspaceYaml, { force: true })
+  syncProfileAllowBuilds(bundledWorkspaceYaml, safeWorkspaceYaml)
+
+  if (existsSync(bundledCordisYml)) {
+    copyFileSync(bundledCordisYml, join(safeProfileDir, 'cordis.yml'))
+  }
+  if (existsSync(bundledCompatJson)) {
+    copyFileSync(bundledCompatJson, join(safeProfileDir, 'compatibility.json'))
+  }
+  writeFileSync(join(safeProfileDir, 'cordis.patch.yml'), '[]\n', 'utf8')
+
+  const safeNodeModules = join(safeProfileDir, 'node_modules')
+  rmSync(safeNodeModules, { recursive: true, force: true })
+  syncProfileNodeModules(bundledNodeModules, safeNodeModules)
+  return safeProfileDir
+}
+
 function isDirectExecution() {
   if (!process.argv[1]) {
     return false
@@ -398,7 +529,9 @@ function main() {
   const dshHome = opts.home || join(homedir(), '.xworkmate')
   mkdirSync(dshHome, { recursive: true })
 
-  const profileDir = ensureProfileBootReady(dshHome, opts.profile)
+  const profileDir = opts.safeMode
+    ? ensureSafeModeProfile(dshHome, opts.profile)
+    : ensureProfileBootReady(dshHome, opts.profile)
   const dshBin = join(RUNTIME_DIR, 'profile', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
   if (!existsSync(dshBin)) {
     throw new Error(`Bundled @deepseek-ai/dsh CLI not found at ${dshBin}`)
@@ -406,16 +539,7 @@ function main() {
 
   const child = spawn(
     process.execPath,
-    [
-      dshBin,
-      '--profile',
-      opts.profile,
-      '--no-open',
-      '--host',
-      opts.host,
-      '--port',
-      String(opts.port),
-    ],
+    buildDshSpawnArgs(opts, dshBin),
     {
       cwd: profileDir,
       stdio: 'inherit',

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:xworkmate/shell/dsh_runtime_supervisor.dart';
+import 'package:xworkmate/shell/profile_snapshot_manager.dart';
 
 class FakeDshProcessHandle implements DshProcessHandle {
   FakeDshProcessHandle({
@@ -320,6 +321,7 @@ void main() {
       final httpClient = MockClient(
         (_) async => http.Response('ok', 200),
       );
+      var clockTime = DateTime.utc(2026, 12, 11, 0, 0, 0);
 
       final supervisor = DshRuntimeSupervisor(
         config: DshRuntimeConfig(
@@ -336,6 +338,10 @@ void main() {
         portPicker: () async => 49154,
         tokenGenerator: DshRuntimeSupervisor.generateSecureLaunchToken,
         delayFn: (d) async => delays.add(d),
+        clock: () {
+          clockTime = clockTime.add(const Duration(minutes: 2));
+          return clockTime;
+        },
       );
 
       await supervisor.start();
@@ -505,6 +511,170 @@ void main() {
         probedUrls.any((u) => u.queryParameters['token'] == dshProcessToken),
         isTrue,
       );
+
+      await supervisor.stop();
+    });
+
+    test('crash-loop watchdog stops auto-restarting after maxCrashesInWindow within crashWindow', () async {
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+      var now = DateTime.utc(2026, 12, 11, 3, 0, 0);
+
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+          maxRestarts: 5,
+          crashWindow: const Duration(seconds: 30),
+          maxCrashesInWindow: 2,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 49161,
+        tokenGenerator: DshRuntimeSupervisor.generateSecureLaunchToken,
+        delayFn: (_) async {},
+        clock: () => now,
+      );
+
+      await supervisor.start();
+      expect(runner.spawned, hasLength(1));
+
+      // Crash 1 at t=0 -> restarts normally.
+      runner.spawned[0].completeExit(1);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(runner.spawned, hasLength(2));
+      expect(supervisor.state.phase, DshRuntimePhase.ready);
+
+      // Crash 2 at t=10s (within 30s) -> triggers crash-loop watchdog -> error.
+      now = now.add(const Duration(seconds: 10));
+      runner.spawned[1].completeExit(1);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(runner.spawned, hasLength(2));
+      expect(supervisor.state.phase, DshRuntimePhase.error);
+      expect(supervisor.state.errorMessage, contains('crash-loop watchdog'));
+      expect(supervisor.state.recoveryReason, contains('crash-loop watchdog'));
+    });
+
+    test('safeMode passes --safe-mode argument, skips LKG capture, and exitSafeModeAndRestart clears it', () async {
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+      final profileDir = Directory(
+        joinPath(homeDir.path, 'profiles', 'xworkmate-distro'),
+      )..createSync(recursive: true);
+      File(joinPath(profileDir.path, 'package.json'))
+          .writeAsStringSync('{"dependencies":{"dshmarket":"1.85.1"}}');
+
+      final snapshotManager = ProfileSnapshotManager(userHomeDir: homeDir.path);
+
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 49162,
+        tokenGenerator: DshRuntimeSupervisor.generateSecureLaunchToken,
+        delayFn: (_) async {},
+        snapshotManager: snapshotManager,
+      );
+
+      await supervisor.start(safeMode: true);
+      expect(supervisor.state.isSafeMode, isTrue);
+      expect(runner.calls.last.arguments, contains('--safe-mode'));
+
+      // reportUiReady in safeMode must mark uiReadyConfirmed without capturing LKG.
+      await supervisor.reportUiReady();
+      expect(supervisor.state.uiReadyConfirmed, isTrue);
+      expect(await snapshotManager.getLkgSnapshot(), isNull);
+
+      // Exit safe mode -> normal start -> reportUiReady captures LKG.
+      await supervisor.exitSafeModeAndRestart();
+      expect(supervisor.state.isSafeMode, isFalse);
+      expect(runner.calls.last.arguments, isNot(contains('--safe-mode')));
+
+      await supervisor.reportUiReady();
+      expect(supervisor.state.uiReadyConfirmed, isTrue);
+      final lkg = await snapshotManager.getLkgSnapshot();
+      expect(lkg, isNotNull);
+      expect(supervisor.state.lkgSnapshotId, lkg!.snapshotId);
+      expect(supervisor.state.snapshots, isNotEmpty);
+
+      await supervisor.stop();
+    });
+
+    test('clears loopback cookies on launch and rollback, and surfaces HTTP 431 recovery guidance', () async {
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+      final profileDir = Directory(
+        joinPath(homeDir.path, 'profiles', 'xworkmate-distro'),
+      )..createSync(recursive: true);
+      File(joinPath(profileDir.path, 'package.json'))
+          .writeAsStringSync('{"dependencies":{"dshmarket":"1.85.1"}}');
+
+      var cookieClearCount = 0;
+      final snapshotManager = ProfileSnapshotManager(userHomeDir: homeDir.path);
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 49163,
+        tokenGenerator: DshRuntimeSupervisor.generateSecureLaunchToken,
+        delayFn: (_) async {},
+        clearLoopbackCookiesFn: () async {
+          cookieClearCount++;
+          if (cookieClearCount == 1) {
+            throw StateError('transient cookie clear error');
+          }
+        },
+        snapshotManager: snapshotManager,
+      );
+
+      // First launch still succeeds even if cookie cleaner throws once.
+      await supervisor.start();
+      expect(cookieClearCount, 1);
+      expect(supervisor.state.phase, DshRuntimePhase.ready);
+      await supervisor.reportUiReady();
+
+      // Mutate profile after LKG capture.
+      File(joinPath(profileDir.path, 'package.json'))
+          .writeAsStringSync('{"dependencies":{"broken":"0.0.1"}}');
+
+      // HTTP 431 failure reports actionable error message.
+      supervisor.reportWebViewFailure(
+        reason: 'Request Header Fields Too Large',
+        httpStatusCode: 431,
+      );
+      expect(supervisor.state.phase, DshRuntimePhase.error);
+      expect(supervisor.state.errorMessage, contains('HTTP 431'));
+      expect(supervisor.state.errorMessage, contains('cookies'));
+
+      // Rollback to LKG clears cookies, restores package.json, and restarts.
+      await supervisor.rollbackToLkg();
+      expect(cookieClearCount, greaterThanOrEqualTo(3));
+      expect(supervisor.state.phase, DshRuntimePhase.ready);
+      expect(
+        File(joinPath(profileDir.path, 'package.json')).readAsStringSync(),
+        contains('dshmarket'),
+      );
+
+      final manual = await supervisor.createManualSnapshot(label: 'Healthy');
+      expect(manual?.trigger, 'manual');
+
+      final exportPath = joinPath(tempRoot.path, 'diag.zip');
+      await supervisor.exportDiagnostics(exportPath);
+      expect(File(exportPath).existsSync(), isTrue);
 
       await supervisor.stop();
     });
