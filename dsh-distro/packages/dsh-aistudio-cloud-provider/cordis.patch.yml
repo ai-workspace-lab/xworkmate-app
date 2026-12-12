@@ -1,2 +1,11 @@
-# @ai-workspace-lab/dsh-aistudio-cloud-provider
-[]
+# dsh-aistudio-cloud-provider bundle layer.
+# Registers the `google-aistudio` provider route. All fields are optional —
+# schema defaults apply.
+#
+# `name` must be the FULL package specifier as installed in the profile's
+# node_modules. Quote it: an unquoted YAML scalar starting with `@` fails.
+- insert:
+    - id: llm-google-aistudio
+      name: "@ai-workspace-lab/dsh-aistudio-cloud-provider"
+      config:
+        apiKeyEnv: GEMINI_API_KEY
