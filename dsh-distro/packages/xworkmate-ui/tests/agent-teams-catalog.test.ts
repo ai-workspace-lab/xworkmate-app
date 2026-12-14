@@ -28,8 +28,8 @@ afterEach(() => {
 })
 
 describe('AgentTeams Scenario Catalog domain & view', () => {
-  it('defines 6 curated AgentTeams scenario templates with unique ids, role flows, deliverables, and plugins', () => {
-    expect(CURATED_AGENT_TEAM_SCENARIOS).toHaveLength(6)
+  it('defines 7 curated AgentTeams scenario templates with unique ids, role flows, deliverables, and plugins', () => {
+    expect(CURATED_AGENT_TEAM_SCENARIOS).toHaveLength(7)
     expect(CURATED_AGENT_TEAM_SCENARIOS.map((item) => item.id)).toEqual([
       'sre-closed-loop',
       'daily-briefing-cron',
@@ -37,6 +37,7 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       'indie-content-factory',
       'data-reconciliation-clean',
       'ecosystem-competitor-research',
+      'multi-platform-release-loop',
     ])
 
     for (const template of CURATED_AGENT_TEAM_SCENARIOS) {
@@ -76,9 +77,12 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
   })
 
   it('filters scenarios by category and query across Chinese, English, roles, and plugin IDs', () => {
-    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'all' })).toHaveLength(6)
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'all' })).toHaveLength(7)
     expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'sre' }).map((s) => s.id)).toEqual([
       'sre-closed-loop',
+    ])
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: 'dsh-release-agent-loop' }).map((s) => s.id)).toEqual([
+      'multi-platform-release-loop',
     ])
     expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: 'dsh-connector-owl' }).map((s) => s.id)).toEqual([
       'sre-closed-loop',
@@ -186,14 +190,14 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     ]
 
     const merged = mergeAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, customList)
-    expect(merged).toHaveLength(7)
+    expect(merged).toHaveLength(8)
     expect(merged[0].titleZh).toBe('定制 SRE 闭环')
     expect(merged[0].source).toBe('custom')
-    expect(merged[6].id).toBe('custom-extra')
+    expect(merged[7].id).toBe('custom-extra')
     expect(CURATED_AGENT_TEAM_SCENARIOS[0].titleZh).toBe('观测驱动 SRE 自动闭环')
 
     const restored = mergeAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, [])
-    expect(restored).toHaveLength(6)
+    expect(restored).toHaveLength(7)
     expect(restored[0].titleZh).toBe('观测驱动 SRE 自动闭环')
   })
 
@@ -246,7 +250,7 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     expect(selectConversationPanel).toHaveBeenCalledTimes(2)
   })
 
-  it('renders 6 curated cards, human-gate badges, role chains, deliverables, and bot-team.catalog extra slot cards', () => {
+  it('renders 7 curated cards, human-gate badges, role chains, deliverables, and bot-team.catalog extra slot cards', () => {
     const html = renderToStaticMarkup(
       createElement(AgentTeamsCatalogSection, {
         locale: 'zh',
@@ -255,16 +259,17 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     )
 
     expect(html).toContain('data-xw-scenario-catalog="true"')
-    expect(html.match(/data-xw-scenario-card=/g)).toHaveLength(6)
-    expect(html.match(/data-xw-scenario-visual="true"/g)).toHaveLength(6)
-    expect(html.match(/data-xw-scenario-cover=/g)).toHaveLength(6)
-    expect(html.match(/data-xw-scenario-hover-detail=/g)).toHaveLength(6)
+    expect(html.match(/data-xw-scenario-card=/g)).toHaveLength(7)
+    expect(html.match(/data-xw-scenario-visual="true"/g)).toHaveLength(7)
+    expect(html.match(/data-xw-scenario-cover=/g)).toHaveLength(7)
+    expect(html.match(/data-xw-scenario-hover-detail=/g)).toHaveLength(7)
     expect(html).toContain('观测驱动 SRE 自动闭环')
     expect(html).toContain('每日值守巡检 &amp; 晨报生成')
     expect(html).toContain('多仓 PR 联合评审 &amp; 安全门禁')
     expect(html).toContain('技术内容多端创作工厂')
     expect(html).toContain('多格式文件清洗 &amp; 账单/日志对账')
     expect(html).toContain('竞品与开源生态深度调研')
+    expect(html).toContain('五端协同构建 &amp; 合规发版闭环')
     expect(html).toContain('人工审批闸门')
     expect(html).toContain('Inspector (观测采集)')
     expect(html).toContain('data-xw-scenario-deliverable')
@@ -299,8 +304,8 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
 
     expect(listener).toHaveBeenCalledTimes(1)
     expect(registry.getPluginTemplates()).toHaveLength(1)
-    expect(registry.getSnapshot()).toHaveLength(7)
-    expect(registry.getSnapshot()[6]).toMatchObject({
+    expect(registry.getSnapshot()).toHaveLength(8)
+    expect(registry.getSnapshot()[7]).toMatchObject({
       id: 'plugin-k8s-audit',
       source: 'plugin',
       ownerPluginId: '@community/dsh-k3s-ops',
@@ -312,7 +317,7 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
         registry,
       }),
     )
-    expect(htmlWithPlugin.match(/data-xw-scenario-card=/g)).toHaveLength(7)
+    expect(htmlWithPlugin.match(/data-xw-scenario-card=/g)).toHaveLength(8)
     expect(htmlWithPlugin).toContain('data-xw-scenario-plugin-source="@community/dsh-k3s-ops"')
 
     const precedenceMerged = mergeAgentTeamScenarios(
@@ -334,13 +339,13 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       ],
     )
     expect(precedenceMerged[0]).toMatchObject({ titleZh: '插件增强 SRE 闭环', source: 'plugin' })
-    expect(precedenceMerged[6]).toMatchObject({ titleZh: '用户覆盖插件模板', source: 'custom' })
+    expect(precedenceMerged[7]).toMatchObject({ titleZh: '用户覆盖插件模板', source: 'custom' })
 
     disposePlugin()
     unsubscribe()
     expect(listener).toHaveBeenCalledTimes(2)
     expect(registry.getPluginTemplates()).toHaveLength(0)
-    expect(registry.getSnapshot()).toHaveLength(6)
+    expect(registry.getSnapshot()).toHaveLength(7)
   })
 
   it('supports user-customizable pin selection, persistent pin order, pinned-first sorting, and SSR markers', () => {

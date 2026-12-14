@@ -316,6 +316,47 @@ export const CURATED_AGENT_TEAM_SCENARIOS: readonly AgentTeamScenarioTemplate[] 
       '3. Synthesizer: map findings onto current repository extension slots and produce a phased adoption roadmap.',
     source: 'curated',
   },
+  {
+    id: 'multi-platform-release-loop',
+    category: 'engineering',
+    badgeZh: '五端发版',
+    badgeEn: '5-Platform Release',
+    titleZh: '五端协同构建 & 合规发版闭环',
+    titleEn: '5-Platform Build, Test & Release Loop',
+    coverImageUrl: CURATED_SCENARIO_ARTWORK['multi-platform-release-loop'],
+    summaryZh:
+      '基于 Fastforge 与 AgentTeams 协同调度本地 Mac 与远程 Linux/Win 节点，完成五端打包、全量回归测试、三端商店合规审查与 Distribution 目录对账。',
+    summaryEn:
+      'Coordinate local Mac and remote Linux/Windows nodes via Fastforge & AgentTeams for 5-platform packaging, full regression tests, 3-store compliance audits, and Distribution catalog sync.',
+    deliverableZh: '五端构建产物 + SHA256 摘要台账 + 合规审查单 + Distribution PR',
+    deliverableEn: '5-Platform Artifacts + SHA256 Ledger + Store Compliance Report + Distribution PR',
+    hasHumanGate: true,
+    roles: [
+      { id: 'preflight-auditor', labelZh: 'Preflight (版本与环境预检)', labelEn: 'Preflight (Parity & Env)' },
+      { id: 'platform-builder', labelZh: 'Builder (五端构建与测试)', labelEn: 'Builder (5-Platform Build)' },
+      { id: 'qa-compliance', labelZh: 'QA-Compliance (合规与摘要核验)', labelEn: 'QA-Compliance (Store Audit)' },
+      { id: 'release-publisher', labelZh: 'Publisher (人工闸门与分发)', labelEn: 'Publisher (Human Gate)' },
+    ],
+    recommendedPlugins: [
+      { id: '@nanmicoder/dsh-agent-teams', label: 'AgentTeams', required: true },
+      { id: '@ai-workspace-lab/dsh-release-agent-loop', label: 'dsh-release-agent-loop' },
+      { id: '@ai-workspace-lab/dsh-subagent-acp', label: 'dsh-subagent-acp' },
+      { id: '@ai-workspace-lab/dsh-connectors', label: 'dsh-connectors' },
+    ],
+    promptZh:
+      '请作为 AgentTeams Captain 启动「五端协同构建 & 合规发版闭环」，严格按 4 阶段 DAG 协同调度：\n' +
+      '1. Preflight（只读）：核对 pubspec.yaml 版本号与 Build ID 在 macOS、iOS、Android、Windows、Linux 五端原生配置的一致性，检查 Fastforge / Flutter / Signing 就绪状态并阻断重复 Tag；\n' +
+      '2. Builder（隔离 worktree + 混合节点）：并行调度本地 Mac（macOS dmg/pkg/zip & iOS ipa）、远程 Linux（Linux appimage/deb/rpm & Android apk/aab）与远程 Windows（exe/msix/zip），跑通 flutter analyze / flutter test / go test 并记录 64 位 SHA256；\n' +
+      '3. QA-Compliance（只读）：审查 Apple App Store（2.1 / 3.1.1 / 5.4 / 5.1.1(v)）、Google Play Data Safety 与 Windows MSIX 清单，核验全量产物 SHA256 台账；\n' +
+      '4. Publisher（人工审批闸门）：停在 awaiting_human_approval 等待人工放行，确认后提交 Distribution 目录 PR、抽检公开下载链接 HTTP 200/302 与 SHA256 一致性并输出脱敏发版报告。',
+    promptEn:
+      'Act as AgentTeams Captain and launch the "5-Platform Build, Test & Release Loop" 4-stage DAG:\n' +
+      '1. Preflight (read-only): verify pubspec.yaml version+build parity across macOS, iOS, Android, Windows, and Linux native configs, validate Fastforge/SDK readiness, and prevent immutable tag collisions;\n' +
+      '2. Builder (isolated worktree + hybrid nodes): fan out builds and test suites across local Mac (macOS dmg/pkg/zip & iOS ipa), remote Linux (Linux appimage/deb/rpm & Android apk/aab), and remote Windows (exe/msix/zip), recording 64-char SHA256 digests;\n' +
+      '3. QA-Compliance (read-only): audit Apple App Store (2.1, 3.1.1, 5.4, 5.1.1(v)), Google Play Data Safety, and Windows MSIX identity alongside the SHA256 artifact ledger;\n' +
+      '4. Publisher (Human Approval Gate): pause at awaiting_human_approval for sign-off before opening the Distribution catalog PR, verifying public HTTP 200/302 + SHA256 parity, and emitting a redacted release report.',
+    source: 'curated',
+  },
 ])
 
 export function normalizePinnedScenarioIds(pinnedIds: readonly string[]): readonly string[] {

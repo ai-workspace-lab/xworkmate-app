@@ -12,6 +12,14 @@
   Main, tag, and manual release lanes require the Vault-backed upload keystore;
   pull request verification builds retain an explicit debug-signing fallback.
 
+## 1.2.4 (1.2.4+9) — 2026-12-14
+
+发版分支：`main` · Tag：`v1.2.4` · `pubspec.yaml`: `1.2.4+9` · 开源协议：`Apache-2.0`（开源 DeepSeek Harness 发行版，上游内核 `DSH 0.2.2-rc.5` 原有协议不变）
+
+### Highlights
+
+- **AgentTeams 场景模板目录新增第 7 个内置精选场景「五端协同构建 & 合规发版闭环」（`multi-platform-release-loop`）**：在 `Bot 团队` 场景广场新增配套玻璃拟态卡片与 4 角色 DAG 工作流（`Preflight` → `Builder` → `QA-Compliance` → `Publisher` 人工审批闸门），沉淀 Fastforge 本地 Mac + 远程 Linux/Windows 五端构建、全量回归测试、Apple/Google Play/Microsoft Store 合规审计及 Distribution 目录对账流程，关联推荐 `@ai-workspace-lab/dsh-release-agent-loop`。
+
 ## 1.2.3 — 2026-12-11
 
 发版分支：`main` · Tag：`v1.2.3` · `pubspec.yaml`: `1.2.3+8` · 开源协议：`Apache-2.0`（开源 DeepSeek Harness 发行版，上游内核 `DSH 0.2.2-rc.5` 原有协议不变）
