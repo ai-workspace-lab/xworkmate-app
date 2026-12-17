@@ -5,6 +5,6 @@
   "type": "module",
   "description": "XWorkmate curated distro peer wrapper pinning ds-harness-remote@0.6.8 (no duplicate dsh.bundle.patch).",
   "dependencies": {
-    "ds-harness-remote": "0.6.8"
+    "ds-harness-remote": "0.6.11"
   }
 }

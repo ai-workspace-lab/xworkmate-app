@@ -74,11 +74,11 @@ done
 DMG_TEMP="$(mktemp -d /tmp/xworkmate-dmg.XXXXXX)"
 trap 'hdiutil detach "/Volumes/'"$DMG_VOLUME_NAME"'" -force 2>/dev/null || true; rm -rf "$DMG_TEMP" 2>/dev/null || true' EXIT
 
-cp -R "$APP_PATH" "$DMG_TEMP/"
+cp -a "$APP_PATH" "$DMG_TEMP/"
 ln -s /Applications "$DMG_TEMP/Applications"
 
 APP_SIZE_MB=$(du -sm "$APP_PATH" | awk '{print $1}')
-DMG_SIZE_MB=$((APP_SIZE_MB + 80))
+DMG_SIZE_MB=$((APP_SIZE_MB + (APP_SIZE_MB / 8) + 128))
 
 DMG_RW_PATH="${OUT_PATH%.dmg}-rw.dmg"
 rm -f "$DMG_RW_PATH" "$OUT_PATH"

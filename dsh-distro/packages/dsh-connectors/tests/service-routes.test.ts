@@ -14,7 +14,7 @@ function createHarness() {
   const credStore = new Map<string, unknown>()
   const registeredRoutes = new Map<string, (req: IncomingMessage, res: ServerResponse) => Promise<void> | void>()
   const registeredTools = new Map<string, unknown>()
-  const registeredCommands = new Map<string, { run: (args: string) => Promise<string> }>()
+  const registeredCommands = new Map<string, { name: string; handler: (inv: { rawInput: string }) => Promise<{ kind: string; text?: string }> }>()
   let tuiSection: unknown
 
   const services: Record<string, unknown> = {
@@ -49,7 +49,10 @@ function createHarness() {
       },
     },
     commands: {
-      register(cmd: { name: string; run: (args: string) => Promise<string> }) {
+      register(cmd: { name: string; handler: (inv: { rawInput: string }) => Promise<{ kind: string; text?: string }> }) {
+        if (typeof cmd.handler !== 'function') {
+          throw new TypeError(`command "${cmd.name}" handler must be a function`)
+        }
         registeredCommands.set(cmd.name, cmd)
         return () => registeredCommands.delete(cmd.name)
       },
@@ -203,9 +206,10 @@ test('ConnectorsService + Routes + Commands + TUI settings work end-to-end', asy
   assert.ok(h.registeredTools.has('mcp__linear-mcp__search_issues'))
 
   // Slash command works
-  const cmdOut = await h.registeredCommands.get('connectors')!.run('')
-  assert.ok(cmdOut.includes('github (GitHub)'))
-  assert.ok(cmdOut.includes('linear-mcp (Linear MCP)'))
+  const cmdOut = await h.registeredCommands.get('connectors')!.handler({ rawInput: '' })
+  assert.equal(cmdOut.kind, 'success')
+  assert.ok((cmdOut.text ?? '').includes('github (GitHub)'))
+  assert.ok((cmdOut.text ?? '').includes('linear-mcp (Linear MCP)'))
 
   // TUI settings registered
   assert.ok(h.getTuiSection())

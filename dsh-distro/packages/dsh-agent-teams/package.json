@@ -5,6 +5,6 @@
   "type": "module",
   "description": "XWorkmate curated distro peer wrapper pinning @nanmicoder/dsh-agent-teams@0.1.31 (no duplicate dsh.bundle.patch).",
   "dependencies": {
-    "@nanmicoder/dsh-agent-teams": "0.1.31"
+    "@nanmicoder/dsh-agent-teams": "0.1.34"
   }
 }

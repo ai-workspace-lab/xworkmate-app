@@ -1,16 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-commands'
+import type { CommandDefinition, CommandResult } from '@deepseek-ai/dsh-commands'
 
 import { safeErrorMessage } from './sanitize.ts'
 import type { ConnectorsService } from './service.ts'
 
 interface CommandRegistryLike {
-  register?(cmd: {
-    name: string
-    description: string
-    usage?: string
-    run: (args: string) => Promise<string>
-  }): () => void
+  register?(cmd: CommandDefinition): () => void
 }
 
 async function formatConnectorsList(service: ConnectorsService): Promise<string> {
@@ -37,29 +32,34 @@ export function applyCommands(ctx: Context, service: ConnectorsService): () => v
   disposers.push(commands.register({
     name: 'connectors',
     description: 'List configured connectors and their remote MCP status.',
-    usage: '/connectors',
-    run: async () => formatConnectorsList(service),
+    handler: async (): Promise<CommandResult> => ({
+      kind: 'success',
+      text: await formatConnectorsList(service),
+    }),
   }))
 
   disposers.push(commands.register({
     name: 'connector',
     description: 'Test or inspect a specific connector (e.g. /connector test github).',
-    usage: '/connector <list|test <id>>',
-    run: async (rawArgs) => {
-      const parts = rawArgs.trim().split(/\s+/).filter(Boolean)
+    input: { hint: 'list | test <id>' },
+    handler: async ({ rawInput }): Promise<CommandResult> => {
+      const parts = rawInput.trim().split(/\s+/).filter(Boolean)
       const sub = parts[0] ?? 'list'
       if (sub === 'list') {
-        return formatConnectorsList(service)
+        return { kind: 'success', text: await formatConnectorsList(service) }
       }
       if (sub === 'test' && parts[1]) {
         try {
           const result = await service.connectAndSync(parts[1])
-          return `${parts[1]}: ${result.state} (${result.latencyMs}ms) — ${result.message}`
+          return {
+            kind: result.state === 'error' ? 'error' : 'success',
+            text: `${parts[1]}: ${result.state} (${result.latencyMs}ms) — ${result.message}`,
+          }
         } catch (err) {
-          return `${parts[1]}: error — ${safeErrorMessage(err)}`
+          return { kind: 'error', text: `${parts[1]}: error — ${safeErrorMessage(err)}` }
         }
       }
-      return 'Usage: /connector <list|test <id>>'
+      return { kind: 'error', text: 'Usage: /connector <list|test <id>>' }
     },
   }))
 

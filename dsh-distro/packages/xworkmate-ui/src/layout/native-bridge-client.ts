@@ -16,11 +16,33 @@ export interface PlatformInfo {
   readonly osVersion?: string
 }
 
+export type EmbeddedWebPaneId = 'beakro' | 'slack'
+
+export type EmbeddedWebPaneAction = 'reload' | 'goBack' | 'goForward' | 'navigate'
+
+export interface EmbeddedWebPaneShowParams {
+  readonly id: EmbeddedWebPaneId
+  readonly url: string
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+}
+
+export interface EmbeddedWebPaneControlParams {
+  readonly id: EmbeddedWebPaneId
+  readonly action: EmbeddedWebPaneAction
+  readonly url?: string
+}
+
 export interface XWorkmateNativeBridge {
   pickDirectory?: (options?: PickDirectoryOptions) => Promise<string | null> | string | null
   openExternalUrl?: (url: string) => Promise<boolean | void> | boolean | void
   getPlatformInfo?: () => Promise<PlatformInfo> | PlatformInfo
   revealInFinder?: (path: string) => Promise<boolean | void> | boolean | void
+  showEmbeddedWebPane?: (params: EmbeddedWebPaneShowParams) => Promise<{ readonly shown?: boolean } | boolean | void>
+  hideEmbeddedWebPane?: () => Promise<{ readonly hidden?: boolean } | boolean | void>
+  controlEmbeddedWebPane?: (params: EmbeddedWebPaneControlParams) => Promise<{ readonly handled?: boolean } | boolean | void>
 }
 
 interface DirectoryPickerWindow {
@@ -146,10 +168,79 @@ export async function revealInFinder(targetPath: string): Promise<boolean> {
   return false
 }
 
+/**
+ * Returns true when running inside the Flutter desktop shell with embedded web pane support.
+ */
+export function hasEmbeddedWebPaneSupport(): boolean {
+  const win = getBridgeWindow()
+  const bridge = win?.xworkmateNative
+  return Boolean(
+    bridge &&
+      typeof bridge.showEmbeddedWebPane === 'function' &&
+      typeof bridge.hideEmbeddedWebPane === 'function' &&
+      typeof bridge.controlEmbeddedWebPane === 'function',
+  )
+}
+
+/**
+ * Show or reposition a warm native embedded web pane (`beakro` or `slack`).
+ */
+export async function showEmbeddedWebPane(params: EmbeddedWebPaneShowParams): Promise<boolean> {
+  const win = getBridgeWindow()
+  const fn = win?.xworkmateNative?.showEmbeddedWebPane
+  if (typeof fn !== 'function') {
+    return false
+  }
+  const res = await fn(params)
+  if (typeof res === 'boolean') return res
+  if (res && typeof res === 'object' && 'shown' in res) {
+    return res.shown !== false
+  }
+  return true
+}
+
+/**
+ * Hide any active native embedded web pane while keeping its session warm.
+ */
+export async function hideEmbeddedWebPane(): Promise<boolean> {
+  const win = getBridgeWindow()
+  const fn = win?.xworkmateNative?.hideEmbeddedWebPane
+  if (typeof fn !== 'function') {
+    return false
+  }
+  const res = await fn()
+  if (typeof res === 'boolean') return res
+  if (res && typeof res === 'object' && 'hidden' in res) {
+    return res.hidden !== false
+  }
+  return true
+}
+
+/**
+ * Dispatch reload / back / forward / navigate actions to a native embedded web pane.
+ */
+export async function controlEmbeddedWebPane(params: EmbeddedWebPaneControlParams): Promise<boolean> {
+  const win = getBridgeWindow()
+  const fn = win?.xworkmateNative?.controlEmbeddedWebPane
+  if (typeof fn !== 'function') {
+    return false
+  }
+  const res = await fn(params)
+  if (typeof res === 'boolean') return res
+  if (res && typeof res === 'object' && 'handled' in res) {
+    return res.handled !== false
+  }
+  return true
+}
+
 export const nativeBridgeClient = Object.freeze({
   isNativeShellAvailable,
+  hasEmbeddedWebPaneSupport,
   pickDirectory,
   openExternalUrl,
   getPlatformInfo,
   revealInFinder,
+  showEmbeddedWebPane,
+  hideEmbeddedWebPane,
+  controlEmbeddedWebPane,
 })

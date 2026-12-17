@@ -1,12 +1,12 @@
 ![XWorkmate App](./assets/product.png)
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-2ea44f.svg)](./LICENSE) [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B.svg?logo=flutter&logoColor=white)](https://flutter.dev/) [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2.svg?logo=dart&logoColor=white)](https://dart.dev/) [![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-111827.svg)](https://github.com/ai-workspace-lab/deepseek-harness) [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20iOS%20%7C%20Android-111827.svg)](./README.md)
+[![License](https://img.shields.io/badge/license-Apache--2.0-2ea44f.svg)](./LICENSE) [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B.svg?logo=flutter&logoColor=white)](https://flutter.dev/) [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2.svg?logo=dart&logoColor=white)](https://dart.dev/) [![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.1-111827.svg)](https://github.com/ai-workspace-lab/deepseek-harness) [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20iOS%20%7C%20Android-111827.svg)](./README.md)
 
 # xworkmate-app
 
 > 好用的 AI 生产力工具，不是把所有功能硬焊进一个 App，而是站在活跃的插件内核上，把身份、内网、模型、记忆、连接器和工程规范拧成一套开箱即用、又能自由生长的发行版。
 
-XWorkmate (`v1.2.3`) is an AI workspace distribution built around **DeepSeek Harness (`dsh@0.2.2-rc.5`)** (`dsh-distro/`) hosted by a cross-platform **Flutter thin shell** (`lib/shell/`).
+XWorkmate (`v1.2.5`) is an AI workspace distribution built around **DeepSeek Harness (`dsh@0.3.0-rc.1`)** (`dsh-distro/`) hosted by a cross-platform **Flutter thin shell** (`lib/shell/`).
 
 ## 🤖 一句话让 AI 帮你配置（Human + AI）
 

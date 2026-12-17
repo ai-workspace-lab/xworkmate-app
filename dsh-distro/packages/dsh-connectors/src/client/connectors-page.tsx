@@ -17,6 +17,10 @@ import {
   type ConnectorCategory,
   type ConnectorView,
 } from './api.ts'
+import {
+  exportCustomConnectorsJson,
+  parseMcpJsonImport,
+} from '../mcp-json-import.ts'
 import { ConnectorIcon } from './icons.tsx'
 import type { ConnectorsLocaleKey } from './locales.ts'
 
@@ -65,6 +69,8 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
   const [customOAuthAuthUrl, setCustomOAuthAuthUrl] = useState('')
   const [customOAuthTokenUrl, setCustomOAuthTokenUrl] = useState('')
   const [customOAuthClientId, setCustomOAuthClientId] = useState('')
+  const [customMode, setCustomMode] = useState<'form' | 'json'>('form')
+  const [customJsonText, setCustomJsonText] = useState('')
 
   const reload = useCallback(async () => {
     try {
@@ -370,6 +376,42 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
     }
   }
 
+  const jsonPreview = useMemo(
+    () => (customJsonText.trim() ? parseMcpJsonImport(customJsonText) : null),
+    [customJsonText],
+  )
+
+  const handleBatchImportJson = async () => {
+    const parsed = parseMcpJsonImport(customJsonText)
+    if (!parsed.ok || parsed.items.length === 0) {
+      setBanner({ tone: 'err', text: parsed.error || t('jsonNoItemsError') })
+      return
+    }
+    setBusyId('__custom__')
+    setBanner(null)
+    try {
+      let latestConnectors: ConnectorView[] = connectors
+      for (const item of parsed.items) {
+        latestConnectors = await upsertCustomConnector(item.spec)
+        if (item.token) {
+          latestConnectors = await saveConnectorToken(item.spec.id, item.token)
+        }
+      }
+      setConnectors(latestConnectors)
+      setShowCustomModal(false)
+      setCustomJsonText('')
+      const summary =
+        parsed.skipped.length > 0
+          ? `${t('jsonBatchImportedBanner')} (${parsed.items.length} / ${t('jsonSkippedLabel')} ${parsed.skipped.length})`
+          : `${t('jsonBatchImportedBanner')} (${parsed.items.length})`
+      setBanner({ tone: 'info', text: summary })
+    } catch (err) {
+      setBanner({ tone: 'err', text: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const handleRemoveCustom = async (id: string) => {
     setBusyId(id)
     setBanner(null)
@@ -463,12 +505,40 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
       {showCustomModal && (
         <div className="dsh-conn-drawer">
           <div className="dsh-conn-drawer-head">
-            <strong>{t('customModalTitle')}</strong>
+            <div className="dsh-conn-actions">
+              <strong>{t('customModalTitle')}</strong>
+              <div className="dsh-conn-mode-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={customMode === 'form'}
+                  className="dsh-conn-mode-tab"
+                  data-dsh-conn-custom-mode="form"
+                  data-active={customMode === 'form' ? 'true' : undefined}
+                  onClick={() => setCustomMode('form')}
+                >
+                  {t('customModeForm')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={customMode === 'json'}
+                  className="dsh-conn-mode-tab"
+                  data-dsh-conn-custom-mode="json"
+                  data-active={customMode === 'json' ? 'true' : undefined}
+                  onClick={() => setCustomMode('json')}
+                >
+                  {t('customModeJson')}
+                </button>
+              </div>
+            </div>
             <button type="button" className="dsh-conn-btn" onClick={() => setShowCustomModal(false)}>
               {t('cancel')}
             </button>
           </div>
-          <div className="dsh-conn-form-grid">
+          {customMode === 'form' ? (
+            <>
+              <div className="dsh-conn-form-grid">
             <label className="dsh-conn-field">
               <span className="dsh-conn-label">{t('customId')}</span>
               <input
@@ -551,17 +621,63 @@ export function ConnectorsSettingsPage({ t, renderSlot }: ConnectorsSettingsPage
               </>
             )}
           </div>
-          <div className="dsh-conn-actions">
-            <button
-              type="button"
-              className="dsh-conn-btn"
-              data-variant="primary"
-              disabled={busyId === '__custom__'}
-              onClick={() => void handleCreateCustom()}
-            >
-              {t('createCustom')}
-            </button>
-          </div>
+              <div className="dsh-conn-actions">
+                <button
+                  type="button"
+                  className="dsh-conn-btn"
+                  data-variant="primary"
+                  disabled={busyId === '__custom__'}
+                  onClick={() => void handleCreateCustom()}
+                >
+                  {t('createCustom')}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <label className="dsh-conn-field">
+                <span className="dsh-conn-label">{t('jsonConfigLabel')}</span>
+                <textarea
+                  className="dsh-conn-textarea"
+                  data-dsh-conn-json-input="true"
+                  value={customJsonText}
+                  onChange={(e) => setCustomJsonText(e.target.value)}
+                  placeholder={t('jsonConfigPlaceholder')}
+                />
+              </label>
+              {jsonPreview && (
+                <div className="dsh-conn-meta">
+                  {jsonPreview.ok
+                    ? `${t('jsonReadyLabel')} ${jsonPreview.items.map((item) => item.spec.id).join(', ')}${
+                        jsonPreview.skipped.length > 0
+                          ? ` · ${t('jsonSkippedLabel')} ${jsonPreview.skipped.map((s) => s.rawName).join(', ')}`
+                          : ''
+                      }`
+                    : jsonPreview.error || t('jsonNoItemsError')}
+                </div>
+              )}
+              <div className="dsh-conn-actions">
+                <button
+                  type="button"
+                  className="dsh-conn-btn"
+                  data-variant="primary"
+                  data-dsh-conn-batch-import="true"
+                  disabled={busyId === '__custom__' || !jsonPreview?.ok}
+                  onClick={() => void handleBatchImportJson()}
+                >
+                  {t('jsonBatchImport')}
+                </button>
+                <button
+                  type="button"
+                  className="dsh-conn-btn"
+                  data-dsh-conn-export-json="true"
+                  onClick={() => setCustomJsonText(exportCustomConnectorsJson(connectors))}
+                >
+                  {t('jsonExportCurrent')}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 

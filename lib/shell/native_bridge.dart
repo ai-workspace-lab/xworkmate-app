@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Rect;
 
 import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'embedded_web_pane.dart';
 
 /// Structured error thrown by [NativeBridgeDispatcher].
 @immutable
@@ -113,6 +116,17 @@ typedef SaveExportFileFn = Future<String?> Function({
 typedef PickImportFileFn = Future<Map<String, dynamic>?> Function({
   List<String> allowedExtensions,
 });
+typedef ShowEmbeddedWebPaneFn = Future<void> Function(
+  String id,
+  Uri url,
+  Rect bounds,
+);
+typedef HideEmbeddedWebPaneFn = Future<void> Function();
+typedef ControlEmbeddedWebPaneFn = Future<void> Function(
+  String id,
+  EmbeddedWebPaneAction action,
+  Uri? url,
+);
 
 /// Allowlisted `window.xworkmateNative` message dispatcher.
 class NativeBridgeDispatcher {
@@ -127,6 +141,9 @@ class NativeBridgeDispatcher {
     VoidCallback? onUiReady,
     VoidCallback? onEnterSafeMode,
     VoidCallback? onTriggerRollbackLkg,
+    ShowEmbeddedWebPaneFn? onShowEmbeddedWebPane,
+    HideEmbeddedWebPaneFn? onHideEmbeddedWebPane,
+    ControlEmbeddedWebPaneFn? onControlEmbeddedWebPane,
     String? operatingSystem,
     this.allowedOrigin,
   }) : _secureStore = secureStore ?? const FlutterShellSecureStore(),
@@ -139,6 +156,9 @@ class NativeBridgeDispatcher {
        _onUiReady = onUiReady,
        _onEnterSafeMode = onEnterSafeMode,
        _onTriggerRollbackLkg = onTriggerRollbackLkg,
+       _onShowEmbeddedWebPane = onShowEmbeddedWebPane,
+       _onHideEmbeddedWebPane = onHideEmbeddedWebPane,
+       _onControlEmbeddedWebPane = onControlEmbeddedWebPane,
        _operatingSystem = operatingSystem ?? Platform.operatingSystem;
 
   static const String jsChannelName = 'XWorkmateNativeBridge';
@@ -157,6 +177,9 @@ class NativeBridgeDispatcher {
     'pickImportFile',
     'enterSafeMode',
     'triggerRollbackLkg',
+    'showEmbeddedWebPane',
+    'hideEmbeddedWebPane',
+    'controlEmbeddedWebPane',
   };
 
   /// Optional expected origin (`http://127.0.0.1:<port>` or `https://...`)
@@ -173,6 +196,9 @@ class NativeBridgeDispatcher {
   VoidCallback? _onUiReady;
   VoidCallback? _onEnterSafeMode;
   VoidCallback? _onTriggerRollbackLkg;
+  ShowEmbeddedWebPaneFn? _onShowEmbeddedWebPane;
+  HideEmbeddedWebPaneFn? _onHideEmbeddedWebPane;
+  ControlEmbeddedWebPaneFn? _onControlEmbeddedWebPane;
   final String _operatingSystem;
 
   /// Binds lifecycle recovery callbacks when they were not explicitly supplied
@@ -185,6 +211,17 @@ class NativeBridgeDispatcher {
     _onUiReady ??= onUiReady;
     _onEnterSafeMode ??= onEnterSafeMode;
     _onTriggerRollbackLkg ??= onTriggerRollbackLkg;
+  }
+
+  /// Binds handlers for managing native embedded external web panes.
+  void bindEmbeddedWebPaneHandlers({
+    ShowEmbeddedWebPaneFn? onShowEmbeddedWebPane,
+    HideEmbeddedWebPaneFn? onHideEmbeddedWebPane,
+    ControlEmbeddedWebPaneFn? onControlEmbeddedWebPane,
+  }) {
+    _onShowEmbeddedWebPane = onShowEmbeddedWebPane;
+    _onHideEmbeddedWebPane = onHideEmbeddedWebPane;
+    _onControlEmbeddedWebPane = onControlEmbeddedWebPane;
   }
 
   bool get isDesktop =>
@@ -567,6 +604,41 @@ class NativeBridgeDispatcher {
         _onTriggerRollbackLkg?.call();
         return <String, dynamic>{'triggered': true};
 
+      case 'showEmbeddedWebPane':
+        try {
+          final id = validateEmbeddedWebPaneId(params['id'] as String?);
+          final uri = validateEmbeddedWebPaneUri(id, params['url'] as String?);
+          final bounds = validateEmbeddedWebPaneBounds(
+            left: params['left'],
+            top: params['top'],
+            width: params['width'],
+            height: params['height'],
+          );
+          await _onShowEmbeddedWebPane?.call(id, uri, bounds);
+          return <String, dynamic>{'shown': true};
+        } on EmbeddedWebPaneValidationException catch (error) {
+          throw NativeBridgeException(error.code, error.message);
+        }
+
+      case 'hideEmbeddedWebPane':
+        await _onHideEmbeddedWebPane?.call();
+        return <String, dynamic>{'hidden': true};
+
+      case 'controlEmbeddedWebPane':
+        try {
+          final id = validateEmbeddedWebPaneId(params['id'] as String?);
+          final action = validateEmbeddedWebPaneAction(
+            params['action'] as String?,
+          );
+          final uri = action == EmbeddedWebPaneAction.navigate
+              ? validateEmbeddedWebPaneUri(id, params['url'] as String?)
+              : null;
+          await _onControlEmbeddedWebPane?.call(id, action, uri);
+          return <String, dynamic>{'handled': true};
+        } on EmbeddedWebPaneValidationException catch (error) {
+          throw NativeBridgeException(error.code, error.message);
+        }
+
       default:
         throw NativeBridgeException(
           'method_not_allowed',
@@ -651,7 +723,10 @@ class NativeBridgeDispatcher {
     saveExportFile: function(params) { return invoke('saveExportFile', params); },
     pickImportFile: function(params) { return invoke('pickImportFile', params); },
     enterSafeMode: function() { return invoke('enterSafeMode', {}); },
-    triggerRollbackLkg: function() { return invoke('triggerRollbackLkg', {}); }
+    triggerRollbackLkg: function() { return invoke('triggerRollbackLkg', {}); },
+    showEmbeddedWebPane: function(params) { return invoke('showEmbeddedWebPane', params); },
+    hideEmbeddedWebPane: function() { return invoke('hideEmbeddedWebPane', {}); },
+    controlEmbeddedWebPane: function(params) { return invoke('controlEmbeddedWebPane', params); }
   });
 })();
 ''';

@@ -34,17 +34,17 @@
   },
   "dependencies": {
     "@ai-workspace-lab/dsh-xworkmate-account": "workspace:*",
-    "@deepseek-ai/schemastery": "~3.19.0"
+    "@deepseek-ai/schemastery": "~3.20.0"
   },
   "peerDependencies": {
     "@ai-workspace-lab/dsh-xworkmate-account": "workspace:*",
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/schemastery": "~3.19.0"
+    "@deepseek-ai/cordis": "~4.1.0 || ~4.2.0",
+    "@deepseek-ai/schemastery": "~3.19.0 || ~3.20.0"
   },
   "devDependencies": {
     "@ai-workspace-lab/dsh-xworkmate-account": "workspace:*",
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/schemastery": "~3.19.0",
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/schemastery": "~3.20.0",
     "@types/node": "^22.15.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.0"

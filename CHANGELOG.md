@@ -12,6 +12,28 @@
   Main, tag, and manual release lanes require the Vault-backed upload keystore;
   pull request verification builds retain an explicit debug-signing fallback.
 
+## 1.2.5 (1.2.5+10) — 2026-12-17
+
+发版分支：`main` · Tag：`v1.2.5` · `pubspec.yaml`: `1.2.5+10` · 开源协议：`Apache-2.0`（开源 DeepSeek Harness 发行版，上游内核 `DSH 0.3.0-rc.1` 原有协议不变）
+
+### Highlights
+
+- **DSH 内核与插件生态升级**：升级上游内核至 `@deepseek-ai/dsh@0.3.0-rc.1`（Cordis `~4.2.0`），内置 `dsh-slack@0.7.1` Socket Mode 消息通道包装插件，补齐 `dsh-connectors` MCP JSON 导入能力与 `dsh-aistudio-cloud-provider` / `dsh-nvidia-cloud-provider` 图像支持。
+- **AgentTeams 场景目录升级至 9 大精选闭环与 7 维配置模型**：新增第 8 场景 `finops-cost-governance`（FinOps 多云成本归因与协作闭环）及全新 `growth`（官网增长 / Growth & Web）分类与第 9 场景 `web-growth-seo-ads-loop`（官网增长、SEO/GEO 与投放交付闭环，严格遵循全开源免费优先依赖策略）；新增 `scenario-config-dimensions` 7 维配置视图与 `/deja` 历史记忆工作流合成器。
+- **桌面壳层与嵌入式工作区增强**：新增 `EmbeddedWebPane` 与 `WebWorkspacePanel` 嵌入工作区能力，补充相关单元测试覆盖。
+
+### Fixes
+
+- **macOS 打包运行时完整性修复**：修复 macOS App 与 DMG 安装包遗漏携带 `dsh-runtime` 运行时的问题，确保桌面端开箱即用。
+
+## 1.2.4 (1.2.4+9) — 2026-12-14
+
+发版分支：`main` · Tag：`v1.2.4` · `pubspec.yaml`: `1.2.4+9` · 开源协议：`Apache-2.0`（开源 DeepSeek Harness 发行版，上游内核 `DSH 0.2.2-rc.5` 原有协议不变）
+
+### Highlights
+
+- **AgentTeams 场景模板目录新增第 7 个内置精选场景「五端协同构建 & 合规发版闭环」（`multi-platform-release-loop`）**：在 `Bot 团队` 场景广场新增配套玻璃拟态卡片与 4 角色 DAG 工作流（`Preflight` → `Builder` → `QA-Compliance` → `Publisher` 人工审批闸门），沉淀 Fastforge 本地 Mac + 远程 Linux/Windows 五端构建、全量回归测试、Apple/Google Play/Microsoft Store 合规审计及 Distribution 目录对账流程，关联推荐 `@ai-workspace-lab/dsh-release-agent-loop`。
+
 ## 1.2.3 — 2026-12-11
 
 发版分支：`main` · Tag：`v1.2.3` · `pubspec.yaml`: `1.2.3+8` · 开源协议：`Apache-2.0`（开源 DeepSeek Harness 发行版，上游内核 `DSH 0.2.2-rc.5` 原有协议不变）

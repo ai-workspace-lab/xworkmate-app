@@ -14,6 +14,8 @@ APP_NAME="${APP_NAME:-XWorkmate}"
 FLUTTER_BIN="${FLUTTER:-flutter}"
 BUILD_MODE="${BUILD_MODE:-release}"
 APP_STORE_DEFINE="${APP_STORE_DEFINE:---dart-define=XWORKMATE_APP_STORE=${XWORKMATE_APP_STORE:-true}}"
+BUNDLE_DSH_RUNTIME="${XWORKMATE_BUNDLE_DSH_RUNTIME:-true}"
+SKIP_DISTRO_BUILD="${XWORKMATE_SKIP_DISTRO_BUILD:-false}"
 SIGN_IDENTITY="${XWORKMATE_SIGN_IDENTITY:-}"
 PRODUCTS_DIR_NAME="$(tr '[:lower:]' '[:upper:]' <<< "${BUILD_MODE:0:1}")${BUILD_MODE:1}"
 FLUTTER_BUILD_STATE_DIR="${ROOT_DIR}/.dart_tool/flutter_build"
@@ -204,6 +206,26 @@ validate_bundle_dependencies "$BUILD_APP_PATH"
 rm -rf "$DIST_APP_PATH" "$DIST_DMG_PATH"
 ditto "$BUILD_APP_PATH" "$DIST_APP_PATH"
 
+if [[ "$BUNDLE_DSH_RUNTIME" == "true" && -d "$ROOT_DIR/dsh-distro" ]]; then
+  echo "Bundling DSH runtime into $DIST_APP_PATH/Contents/Resources/dsh-runtime..."
+  if [[ "$SKIP_DISTRO_BUILD" != "true" ]]; then
+    if [[ ! -d "$ROOT_DIR/dsh-distro/node_modules" ]]; then
+      pnpm -C "$ROOT_DIR/dsh-distro" install --prefer-offline
+    fi
+    pnpm -C "$ROOT_DIR/dsh-distro" run build
+  fi
+  node "$ROOT_DIR/scripts/bundle-dsh-runtime.mjs" --bundle-node
+  TARGET_RUNTIME="$DIST_APP_PATH/Contents/Resources/dsh-runtime"
+  rm -rf "$TARGET_RUNTIME"
+  mkdir -p "$DIST_APP_PATH/Contents/Resources"
+  cp -a "$ROOT_DIR/build/dsh-runtime" "$TARGET_RUNTIME"
+  chmod +x "$TARGET_RUNTIME/node/bin/node" "$TARGET_RUNTIME/dist/host.mjs"
+  if [[ ! -x "$TARGET_RUNTIME/node/bin/node" || ! -f "$TARGET_RUNTIME/dist/host.mjs" ]]; then
+    echo "Bundled DSH runtime is incomplete under $TARGET_RUNTIME" >&2
+    exit 1
+  fi
+fi
+
 CODESIGN_FLAGS=(--force --sign "${SIGN_IDENTITY:--}")
 if [[ -n "$SIGN_IDENTITY" && "$SIGN_IDENTITY" != "-" ]]; then
   CODESIGN_FLAGS+=(--options runtime --timestamp)
@@ -223,6 +245,11 @@ find "$DIST_APP_PATH/Contents/Frameworks" -name "*.framework" -type d | while re
   echo "Signing nested framework: $framework"
   codesign "${CODESIGN_FLAGS[@]}" "$framework"
 done
+
+if [[ -x "$DIST_APP_PATH/Contents/Resources/dsh-runtime/node/bin/node" ]]; then
+  echo "Signing bundled Node runtime..."
+  codesign "${CODESIGN_FLAGS[@]}" "$DIST_APP_PATH/Contents/Resources/dsh-runtime/node/bin/node"
+fi
 
 # 2. Sign the main executable, preserving embedded entitlements
 echo "Signing main executable..."

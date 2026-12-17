@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "name": "xworkmate-dsh-distro",
   "displayName": "XWorkmate",
-  "version": "1.2.3",
+  "version": "1.2.5",
   "kernel": {
     "repository": "https://github.com/ai-workspace-lab/deepseek-harness.git",
     "upstreamRepository": "https://github.com/deepseek-ai/deepseek-harness.git",
-    "tag": "dsh-v0.2.2-rc.5",
-    "dshVersion": "0.2.2-rc.5",
-    "cordisVersion": "~4.1.0",
+    "tag": "dsh-v0.3.0-rc.1",
+    "dshVersion": "0.3.0-rc.1",
+    "cordisVersion": "~4.2.0",
     "nodeVersion": "24.20.0",
     "profileName": "xworkmate-distro"
   },
@@ -65,7 +65,7 @@
     },
     {
       "name": "dshmarket",
-      "version": "1.85.1",
+      "version": "1.88.2",
       "source": "npm",
       "distroPackageDir": "packages/dsh-market",
       "orgRepository": "https://github.com/ai-workspace-lab/dsh-market",
@@ -116,7 +116,7 @@
     },
     {
       "name": "@deepseek-ai/dsh-browser-use",
-      "version": "0.2.2-rc.5",
+      "version": "0.3.0-rc.1",
       "source": "npm",
       "distroPackageDir": "packages/dsh-browser-use",
       "orgRepository": "https://github.com/ai-workspace-lab/deepseek-harness",
@@ -134,7 +134,7 @@
     },
     {
       "name": "@deepseek-ai/dsh-cua-bundle",
-      "version": "0.2.2-rc.5",
+      "version": "0.3.0-rc.1",
       "source": "npm",
       "distroPackageDir": "packages/dsh-cua-bundle",
       "orgRepository": "https://github.com/ai-workspace-lab/deepseek-harness",
@@ -149,7 +149,7 @@
     },
     {
       "name": "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp",
-      "version": "0.2.2-rc.5",
+      "version": "0.3.0-rc.1",
       "source": "npm",
       "distroPackageDir": "packages/dsh-experimental-browser-use-playwright-mcp",
       "orgRepository": "https://github.com/ai-workspace-lab/deepseek-harness",
@@ -167,7 +167,7 @@
     },
     {
       "name": "@deepseek-ai/dsh-subagent-claude-code",
-      "version": "0.2.2-rc.5",
+      "version": "0.3.0-rc.1",
       "source": "npm",
       "distroPackageDir": "packages/dsh-subagent-claude-code",
       "orgRepository": "https://github.com/ai-workspace-lab/deepseek-harness",
@@ -184,7 +184,7 @@
     },
     {
       "name": "@goodandready/dsh-ollama-cloud-provider",
-      "version": "0.1.42",
+      "version": "0.1.43",
       "source": "npm",
       "distroPackageDir": "packages/dsh-ollama-cloud-provider",
       "orgRepository": "https://github.com/ai-workspace-lab/dsh-ollama-cloud-provider",
@@ -236,7 +236,7 @@
     },
     {
       "name": "@linxin666/dsh-client-ui-task-board",
-      "version": "0.4.22",
+      "version": "0.4.26",
       "source": "npm",
       "distroPackageDir": "packages/dsh-client-ui-task-board",
       "orgRepository": "https://github.com/ai-workspace-lab/dsh-client-ui-task-board",
@@ -253,7 +253,7 @@
     },
     {
       "name": "@nanmicoder/dsh-agent-teams",
-      "version": "0.1.31",
+      "version": "0.1.34",
       "source": "npm",
       "distroPackageDir": "packages/dsh-agent-teams",
       "orgRepository": "https://github.com/ai-workspace-lab/dsh-agent-teams",
@@ -270,7 +270,7 @@
     },
     {
       "name": "ds-harness-remote",
-      "version": "0.6.8",
+      "version": "0.6.11",
       "source": "npm",
       "distroPackageDir": "packages/ds-harness-remote",
       "orgRepository": "https://github.com/ai-workspace-lab/ds-harness-remote",
@@ -287,7 +287,7 @@
     },
     {
       "name": "dsh-better-sidebar",
-      "version": "0.33.0",
+      "version": "0.35.1",
       "source": "npm",
       "distroPackageDir": "packages/dsh-better-sidebar",
       "orgRepository": "https://github.com/ai-workspace-lab/DSH-better-sidebar",
@@ -322,7 +322,7 @@
     },
     {
       "name": "dsh-chat-import",
-      "version": "0.26.9",
+      "version": "0.26.10",
       "source": "npm",
       "distroPackageDir": "packages/dsh-chat-import",
       "orgRepository": "https://github.com/ai-workspace-lab/dsh-chat-import",
@@ -339,10 +339,27 @@
     },
     {
       "name": "dsh-deja",
-      "version": "0.25.2",
+      "version": "0.25.6",
       "source": "npm",
       "distroPackageDir": "packages/dsh-deja",
       "orgRepository": "https://github.com/ai-workspace-lab/dsh-deja",
+      "builtIn": true,
+      "enabled": true,
+      "userToggleable": true,
+      "removable": false,
+      "bundleLayer": true,
+      "platforms": [
+        "darwin",
+        "linux",
+        "win32"
+      ]
+    },
+    {
+      "name": "dsh-slack",
+      "version": "0.7.1",
+      "source": "npm",
+      "distroPackageDir": "packages/dsh-slack",
+      "orgRepository": "https://github.com/STARDUSTLC666/dsh-slack",
       "builtIn": true,
       "enabled": true,
       "userToggleable": true,

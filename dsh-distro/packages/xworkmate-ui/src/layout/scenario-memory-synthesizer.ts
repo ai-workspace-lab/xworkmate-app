@@ -4,6 +4,10 @@
  * Zero DSH kernel modifications; communicates solely through browser storage/events
  * and Cordis workspace/conversation handlers.
  */
+import {
+  CURATED_SCENARIO_CONFIG_DIMENSIONS,
+  formatScenarioConfigAttachmentLines,
+} from './scenario-config-dimensions.js'
 import type {
   AgentTeamPluginRef,
   AgentTeamRoleSpec,
@@ -11,6 +15,8 @@ import type {
   AgentTeamScenarioLaunchHandlers,
   AgentTeamScenarioLaunchOutcome,
   AgentTeamScenarioTemplate,
+  AgentTeamSkillRef,
+  AgentTeamWorkspaceRef,
 } from './agent-teams-catalog.js'
 
 export const ACTIVE_ATTACHED_SCENARIO_STORAGE_KEY = 'xworkmate.agent-teams.attached-scenario.v1'
@@ -161,7 +167,20 @@ export function formatScenarioSessionAttachment(
     Partial<
       Pick<
         AgentTeamScenarioTemplate,
-        'titleZh' | 'titleEn' | 'deliverableZh' | 'deliverableEn' | 'roles'
+        | 'titleZh'
+        | 'titleEn'
+        | 'deliverableZh'
+        | 'deliverableEn'
+        | 'roles'
+        | 'recommendedPlugins'
+        | 'requiredSkills'
+        | 'workspaces'
+        | 'knowledgeBases'
+        | 'automations'
+        | 'taskIngestions'
+        | 'mcpServices'
+        | 'messageChannels'
+        | 'collaboration'
       >
     >,
   locale: 'zh' | 'en' = 'zh',
@@ -174,8 +193,27 @@ export function formatScenarioSessionAttachment(
     Array.isArray(template.roles) && template.roles.length > 0
       ? template.roles.map((role) => (isZh ? role.labelZh : role.labelEn)).join(' -> ')
       : ''
+  const pluginList =
+    Array.isArray(template.recommendedPlugins) && template.recommendedPlugins.length > 0
+      ? template.recommendedPlugins.map((p) => p.label || p.id).join(', ')
+      : ''
+  const skillList =
+    Array.isArray(template.requiredSkills) && template.requiredSkills.length > 0
+      ? template.requiredSkills.map((s) => s.label || s.id).join(', ')
+      : ''
+  const workspaceList =
+    Array.isArray(template.workspaces) && template.workspaces.length > 0
+      ? template.workspaces
+          .map((w) => {
+            const name = isZh ? w.labelZh : w.labelEn
+            const modeTag = w.readOnly ? (isZh ? '只读' : 'ro') : w.role === 'worktree' ? 'worktree' : ''
+            return `${name} (${w.pathHint}${modeTag ? ` · ${modeTag}` : ''})`
+          })
+          .join(', ')
+      : ''
+  const configLines = formatScenarioConfigAttachmentLines(template, locale)
 
-  if (!title && !roleChain && !deliverable) {
+  if (!title && !roleChain && !deliverable && !pluginList && !skillList && !workspaceList && configLines.length === 0) {
     return basePrompt
   }
 
@@ -183,11 +221,19 @@ export function formatScenarioSessionAttachment(
     ? [
         ...(title ? [`[已附加场景模板: ${title} (${template.id})]`] : []),
         ...(roleChain ? [`协作链路: ${roleChain}`] : []),
+        ...(pluginList ? [`依赖插件: ${pluginList}`] : []),
+        ...(skillList ? [`依赖 Skills: ${skillList}`] : []),
+        ...(workspaceList ? [`工作空间: ${workspaceList}`] : []),
+        ...configLines,
         ...(deliverable ? [`期望交付物: ${deliverable}`] : []),
       ]
     : [
         ...(title ? [`[Attached Scenario: ${title} (${template.id})]`] : []),
         ...(roleChain ? [`Workflow: ${roleChain}`] : []),
+        ...(pluginList ? [`Plugins: ${pluginList}`] : []),
+        ...(skillList ? [`Skills: ${skillList}`] : []),
+        ...(workspaceList ? [`Workspaces: ${workspaceList}`] : []),
+        ...configLines,
         ...(deliverable ? [`Expected Deliverable: ${deliverable}`] : []),
       ]
 
@@ -203,7 +249,22 @@ export function attachScenarioToTaskSession(
     Partial<
       Pick<
         AgentTeamScenarioTemplate,
-        'titleZh' | 'titleEn' | 'badgeZh' | 'badgeEn' | 'deliverableZh' | 'deliverableEn' | 'roles'
+        | 'titleZh'
+        | 'titleEn'
+        | 'badgeZh'
+        | 'badgeEn'
+        | 'deliverableZh'
+        | 'deliverableEn'
+        | 'roles'
+        | 'recommendedPlugins'
+        | 'requiredSkills'
+        | 'workspaces'
+        | 'knowledgeBases'
+        | 'automations'
+        | 'taskIngestions'
+        | 'mcpServices'
+        | 'messageChannels'
+        | 'collaboration'
       >
     >,
   handlers: AttachScenarioHandlers,
@@ -266,6 +327,14 @@ export function serializeScenarioTemplatesForExport(
       hasHumanGate: item.hasHumanGate,
       roles: item.roles,
       recommendedPlugins: item.recommendedPlugins,
+      requiredSkills: item.requiredSkills ?? [],
+      workspaces: item.workspaces ?? [],
+      ...(item.knowledgeBases ? { knowledgeBases: item.knowledgeBases } : {}),
+      ...(item.automations ? { automations: item.automations } : {}),
+      ...(item.taskIngestions ? { taskIngestions: item.taskIngestions } : {}),
+      ...(item.mcpServices ? { mcpServices: item.mcpServices } : {}),
+      ...(item.messageChannels ? { messageChannels: item.messageChannels } : {}),
+      ...(item.collaboration ? { collaboration: item.collaboration } : {}),
       promptZh: item.promptZh,
       promptEn: item.promptEn,
     }
@@ -282,6 +351,9 @@ export function serializeScenarioTemplatesForExport(
 
 function inferScenarioCategory(text: string): AgentTeamScenarioCategory {
   const lower = text.toLowerCase()
+  if (/(finops|opencost|cur2|athena|billing|cost|budget|成本|预算|费用)/i.test(lower)) {
+    return 'finops'
+  }
   if (/(sre|alert|latency|p99|incident|5xx|oom|prometheus|otel|owl|告警|故障|根因|排障)/i.test(lower)) {
     return 'sre'
   }
@@ -290,6 +362,9 @@ function inferScenarioCategory(text: string): AgentTeamScenarioCategory {
   }
   if (/(csv|sql|parquet|billing|reconcile|etl|data|账单|对账|清洗|数据)/i.test(lower)) {
     return 'data'
+  }
+  if (/(seo|geo|aeo|robots\.txt|sitemap|llms\.txt|google ads|chatgpt ads|reddit ads|x ads|utm|ga4|gtm|官网增长|投放|爬虫策略)/i.test(lower)) {
+    return 'growth'
   }
   if (/(blog|post|markdown|xiaohongshu|content|docs|文章|文案|创作|发布内容)/i.test(lower)) {
     return 'content'
@@ -373,13 +448,57 @@ export function synthesizeScenarioTemplateFromMemory(
   const recommendedPlugins: readonly AgentTeamPluginRef[] = [
     { id: '@nanmicoder/dsh-agent-teams', label: 'AgentTeams', required: true },
     { id: 'dsh-deja', label: 'dsh-deja', required: true },
+    ...(category === 'finops'
+      ? [
+          { id: 'dsh-slack', label: 'dsh-slack', required: true },
+          { id: '@ai-workspace-lab/dsh-connector-owl', label: 'dsh-connector-owl' },
+          { id: '@ai-workspace-lab/dsh-connectors', label: 'dsh-connectors' },
+        ]
+      : []),
     ...(category === 'sre' || category === 'automation'
       ? [{ id: '@ai-workspace-lab/dsh-connector-owl', label: 'dsh-connector-owl' }]
+      : []),
+    ...(category === 'growth'
+      ? [
+          { id: '@ai-workspace-lab/dsh-connectors', label: 'dsh-connectors (MCP 核心)', required: true },
+          { id: '@ai-workspace-lab/dsh-browser-use-bundle', label: 'Browser-Use Bundle', required: true },
+          { id: 'chrome-devtools-mcp', label: 'Chrome DevTools MCP', required: true },
+          { id: 'modern-web-guidance-plugin', label: 'Modern Web Guidance', required: true },
+        ]
       : []),
     ...(category === 'engineering'
       ? [{ id: '@ai-workspace-lab/dsh-connectors', label: 'dsh-connectors' }]
       : []),
   ]
+
+  const requiredSkills: readonly AgentTeamSkillRef[] =
+    category === 'finops'
+      ? [
+          { id: 'aws-billing-and-cost-management', label: 'aws-billing-and-cost-management', required: true },
+          { id: 'capacity-cost-and-resource-lifecycle', label: 'capacity-cost-and-resource-lifecycle' },
+        ]
+      : category === 'sre' || category === 'automation'
+        ? [{ id: 'owl-diagnostics', label: 'owl-diagnostics', required: true }]
+        : category === 'growth'
+          ? [
+              { id: 'modern-web-guidance', label: 'modern-web-guidance', required: true },
+              { id: 'multi-domain-seo-geo-ai-bot-governance', label: 'multi-domain-seo-geo-ai-bot-governance', required: true },
+              { id: 'paid-ads-platform-onboarding', label: 'paid-ads-platform-onboarding' },
+            ]
+          : [{ id: 'harness-workflow', label: 'harness-workflow', required: true }]
+
+  const workspaces: readonly AgentTeamWorkspaceRef[] =
+    category === 'finops'
+      ? [{ id: 'gitops', labelZh: 'GitOps 声明仓', labelEn: 'GitOps Declarations', pathHint: 'gitops', role: 'primary', readOnly: false }]
+      : category === 'sre' || category === 'automation'
+        ? [{ id: 'observability', labelZh: '可观测规则仓', labelEn: 'Observability Repo', pathHint: 'observability.svc.plus', role: 'primary', readOnly: true }]
+        : category === 'growth'
+          ? [
+              { id: 'portal', labelZh: '官网与前端工程仓', labelEn: 'Web Portal Repo', pathHint: 'portal', role: 'worktree', readOnly: false },
+              { id: 'knowledge', labelZh: '品牌文案与合规知识库', labelEn: 'Docs & Brand Repo', pathHint: 'knowledge', role: 'reference', readOnly: true },
+              { id: 'gitops', labelZh: '边缘路由与灰度发布仓', labelEn: 'Edge & GitOps Repo', pathHint: 'gitops', role: 'worktree', readOnly: false },
+            ]
+          : [{ id: 'xworkmate-app', labelZh: '当前工作区', labelEn: 'Active Workspace', pathHint: 'xworkmate-app', role: 'primary', readOnly: false }]
 
   const summarySource = effectiveLines.slice(0, 2).join('；')
   const summaryZh = `基于历史会话与 /deja 记忆沉淀的工作流：${summarySource.slice(0, 88)}`
@@ -401,6 +520,13 @@ export function synthesizeScenarioTemplateFromMemory(
       ? 'Close: summarize verification evidence and pause at the human gate before destructive/prod actions.'
       : 'Close: summarize verified outputs and persist key decisions back to /deja memory.')
 
+  const inferredDims =
+    category === 'finops'
+      ? CURATED_SCENARIO_CONFIG_DIMENSIONS['finops-cost-governance']
+      : category === 'growth'
+        ? CURATED_SCENARIO_CONFIG_DIMENSIONS['web-growth-seo-ads-loop']
+        : undefined
+
   return {
     id,
     category,
@@ -419,6 +545,9 @@ export function synthesizeScenarioTemplateFromMemory(
     hasHumanGate,
     roles,
     recommendedPlugins,
+    requiredSkills,
+    workspaces,
+    ...(inferredDims ?? {}),
     promptZh,
     promptEn,
     source: 'custom',
@@ -444,13 +573,13 @@ export function buildMemorySynthesisPrompt(
     return [
       `/deja 请检索并结合我最近的工程/排障历史记忆会话${topic ? `（主题：${topic}）` : ''}，总结并提炼成一份可直接导入 XWorkmate 的标准 JSON 场景模板：`,
       ...(snippet ? [`补充上下文片段：\n${snippet}`] : []),
-      '输出要求：仅返回一个合法的 JSON 对象（可直接粘贴进“导入 JSON 模板”或“首页自定义导入”），包含字段：id, category (sre|automation|engineering|content|data|research), titleZh, titleEn, summaryZh, summaryEn, deliverableZh, deliverableEn, hasHumanGate, roles, recommendedPlugins, promptZh, promptEn。',
+      '输出要求：仅返回一个合法的 JSON 对象（可直接粘贴进“导入 JSON 模板”或“首页自定义导入”），包含字段：id, category (sre|finops|automation|engineering|content|data|research|growth), titleZh, titleEn, summaryZh, summaryEn, deliverableZh, deliverableEn, hasHumanGate, roles, recommendedPlugins, requiredSkills, workspaces, promptZh, promptEn。',
     ].join('\n\n')
   }
 
   return [
     `/deja Recall recent session memories${topic ? ` related to "${topic}"` : ''} and synthesize a reusable XWorkmate scenario template JSON object:`,
     ...(snippet ? [`Additional context snippet:\n${snippet}`] : []),
-    'Output a valid JSON object (importable into XWorkmate Scenario Catalog or Home cards) containing: id, category (sre|automation|engineering|content|data|research), titleZh, titleEn, summaryZh, summaryEn, deliverableZh, deliverableEn, hasHumanGate, roles, recommendedPlugins, promptZh, promptEn.',
+    'Output a valid JSON object (importable into XWorkmate Scenario Catalog or Home cards) containing: id, category (sre|finops|automation|engineering|content|data|research|growth), titleZh, titleEn, summaryZh, summaryEn, deliverableZh, deliverableEn, hasHumanGate, roles, recommendedPlugins, requiredSkills, workspaces, promptZh, promptEn.',
   ].join('\n\n')
 }

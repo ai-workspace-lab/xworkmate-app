@@ -28,8 +28,8 @@ afterEach(() => {
 })
 
 describe('AgentTeams Scenario Catalog domain & view', () => {
-  it('defines 6 curated AgentTeams scenario templates with unique ids, role flows, deliverables, and plugins', () => {
-    expect(CURATED_AGENT_TEAM_SCENARIOS).toHaveLength(6)
+  it('defines 9 curated AgentTeams scenario templates with unique ids, role flows, deliverables, plugins, skills, and workspaces', () => {
+    expect(CURATED_AGENT_TEAM_SCENARIOS).toHaveLength(9)
     expect(CURATED_AGENT_TEAM_SCENARIOS.map((item) => item.id)).toEqual([
       'sre-closed-loop',
       'daily-briefing-cron',
@@ -37,6 +37,9 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       'indie-content-factory',
       'data-reconciliation-clean',
       'ecosystem-competitor-research',
+      'multi-platform-release-loop',
+      'finops-cost-governance',
+      'web-growth-seo-ads-loop',
     ])
 
     for (const template of CURATED_AGENT_TEAM_SCENARIOS) {
@@ -52,6 +55,8 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       expect(resolveScenarioCoverBackground(template)).toContain('url("data:image/')
       expect(template.roles.length).toBeGreaterThanOrEqual(3)
       expect(template.recommendedPlugins.some((p) => p.id === '@nanmicoder/dsh-agent-teams' && p.required === true)).toBe(true)
+      expect((template.requiredSkills ?? []).length).toBeGreaterThan(0)
+      expect((template.workspaces ?? []).length).toBeGreaterThan(0)
     }
 
     const sreTemplate = CURATED_AGENT_TEAM_SCENARIOS[0]
@@ -63,27 +68,168 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       '@ai-workspace-lab/dsh-connector-owl',
       '@ai-workspace-lab/dsh-connector-otel-prom',
     ])
+    const finopsTemplate = CURATED_AGENT_TEAM_SCENARIOS[7]
+    expect(finopsTemplate.id).toBe('finops-cost-governance')
+    expect(finopsTemplate.recommendedPlugins.some((p) => p.id === 'dsh-slack' && p.required !== true)).toBe(true)
+    expect(
+      finopsTemplate.recommendedPlugins.some(
+        (p) => p.id === '@ai-workspace-lab/dsh-subagent-antigravity' && p.required === true,
+      ),
+    ).toBe(true)
+    expect(finopsTemplate.promptZh).toContain('MCP + 本地 CLI + ACP')
+    expect(finopsTemplate.requiredSkills?.map((s) => s.id)).toContain('aws-billing-and-cost-management')
+    expect(finopsTemplate.workspaces?.map((w) => w.pathHint)).toContain('iac_modules')
+    expect((finopsTemplate.knowledgeBases ?? []).length).toBeGreaterThan(0)
+    expect((finopsTemplate.automations ?? []).length).toBeGreaterThan(0)
+    expect((finopsTemplate.taskIngestions ?? []).length).toBeGreaterThan(0)
+    expect(finopsTemplate.mcpServices?.map((m) => m.id)).toContain('opencost-homelab')
+    expect(finopsTemplate.mcpServices?.map((m) => m.id)).toContain('obsy-agent-teams')
+    expect(
+      finopsTemplate.mcpServices?.find((m) => m.id === 'obsy-agent-teams')?.endpoint,
+    ).toBe('https://agent-api.guance.com/mcp')
+    expect(finopsTemplate.messageChannels?.length).toBe(4)
+    expect(finopsTemplate.messageChannels?.every((c) => c.target === '#finops (C0CS9HY21HQ)')).toBe(true)
+    expect(finopsTemplate.collaboration).toMatchObject({ threadIsolation: true, mentionOnly: true, maxBotRelays: 3 })
+
+    const growthTemplate = CURATED_AGENT_TEAM_SCENARIOS[8]
+    expect(growthTemplate.id).toBe('web-growth-seo-ads-loop')
+    expect(growthTemplate.category).toBe('growth')
+    expect(growthTemplate.hasHumanGate).toBe(true)
+    expect(growthTemplate.coverImageUrl?.startsWith('data:image/svg+xml;base64,')).toBe(true)
+    expect(growthTemplate.roles.map((r) => r.id)).toEqual([
+      'visibility-ads-auditor',
+      'web-product-architect',
+      'frontend-seo-builder',
+      'release-gatekeeper',
+    ])
+    expect(
+      growthTemplate.recommendedPlugins.filter((p) => p.required === true).map((p) => p.id),
+    ).toEqual([
+      '@nanmicoder/dsh-agent-teams',
+      '@ai-workspace-lab/dsh-connectors',
+      '@ai-workspace-lab/dsh-browser-use-bundle',
+      'chrome-devtools-mcp',
+      'modern-web-guidance-plugin',
+      'dsh-deja',
+    ])
+    expect(
+      growthTemplate.recommendedPlugins.filter((p) => p.required !== true).map((p) => p.id),
+    ).toEqual([
+      'dsh-slack',
+      '@ai-workspace-lab/dsh-subagent-antigravity',
+      'whywontai',
+      'adspirer-analytics',
+      'semrush',
+    ])
+    expect(
+      (growthTemplate.requiredSkills ?? []).filter((s) => s.required === true).map((s) => s.id),
+    ).toEqual([
+      'modern-web-guidance',
+      'store-and-startup-homepage-spec',
+      'gitops-canonical-resource-delivery',
+      'network-dns-tls-edge-management',
+      'multi-domain-seo-geo-ai-bot-governance',
+      'paid-ads-platform-onboarding',
+    ])
+    expect(
+      (growthTemplate.requiredSkills ?? []).some((s) => s.id === 'geo-seo-audit' && s.required !== true),
+    ).toBe(true)
+    expect(growthTemplate.workspaces?.map((w) => w.id)).toEqual(['portal', 'knowledge', 'gitops'])
+    expect((growthTemplate.knowledgeBases ?? []).map((kb) => kb.id)).toEqual([
+      'growth-seo-geo-specs',
+      'growth-ads-compliance-guide',
+      'deja-growth-history',
+    ])
+    expect((growthTemplate.automations ?? []).map((a) => a.id)).toEqual([
+      'growth-weekly-visibility-patrol',
+      'growth-weekly-ads-attribution-audit',
+      'growth-gated-rollout',
+    ])
+    expect((growthTemplate.taskIngestions ?? []).map((t) => t.id)).toEqual([
+      'gsc-sitemap-index-alert',
+      'ads-policy-tracking-poll',
+      'manual-growth-campaign-brief',
+    ])
+    expect(growthTemplate.mcpServices?.find((m) => m.id === 'chrome-devtools-mcp')?.required).toBe(true)
+    expect(growthTemplate.mcpServices?.find((m) => m.id === 'whywontai')).toMatchObject({
+      endpoint: 'https://mcp.whywontai.com/',
+      required: false,
+      readOnly: true,
+    })
+    expect(growthTemplate.mcpServices?.find((m) => m.id === 'adspirer-analytics')).toMatchObject({
+      endpoint: 'https://mcp.adspirer.com/analytics',
+      required: false,
+      readOnly: true,
+    })
+    expect(growthTemplate.mcpServices?.find((m) => m.id === 'semrush')).toMatchObject({
+      endpoint: 'https://mcp.semrush.com/antigravity/v2/mcp',
+      required: false,
+      readOnly: true,
+    })
+    expect(growthTemplate.messageChannels?.map((c) => c.id)).toEqual([
+      'dsh-growth-thread',
+      'slack-growth-gate',
+    ])
+    expect(growthTemplate.collaboration).toMatchObject({
+      threadIsolation: true,
+      mentionOnly: true,
+      maxBotRelays: 4,
+    })
+
     expect(AGENT_TEAM_SCENARIO_CATEGORIES.map((c) => c.id)).toEqual([
       'all',
       'pinned',
       'sre',
+      'finops',
       'automation',
       'engineering',
       'content',
       'data',
       'research',
+      'growth',
     ])
   })
 
-  it('filters scenarios by category and query across Chinese, English, roles, and plugin IDs', () => {
-    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'all' })).toHaveLength(6)
+  it('filters scenarios by category and query across Chinese, English, roles, plugins, skills, and workspaces', () => {
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'all' })).toHaveLength(9)
     expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'sre' }).map((s) => s.id)).toEqual([
       'sre-closed-loop',
+    ])
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'finops' }).map((s) => s.id)).toEqual([
+      'finops-cost-governance',
+    ])
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { category: 'growth' }).map((s) => s.id)).toEqual([
+      'web-growth-seo-ads-loop',
+    ])
+    for (const q of ['seo', 'whywontai', 'modern-web-guidance']) {
+      expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: q }).map((s) => s.id)).toContain(
+        'web-growth-seo-ads-loop',
+      )
+    }
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: 'dsh-release-agent-loop' }).map((s) => s.id)).toEqual([
+      'multi-platform-release-loop',
     ])
     expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: 'dsh-connector-owl' }).map((s) => s.id)).toEqual([
       'sre-closed-loop',
       'daily-briefing-cron',
+      'finops-cost-governance',
     ])
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: 'aws-billing-and-cost-management' }).map((s) => s.id)).toEqual([
+      'finops-cost-governance',
+    ])
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: 'iac_modules' }).map((s) => s.id)).toEqual([
+      'finops-cost-governance',
+    ])
+    expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: 'observability.svc.plus' }).map((s) => s.id)).toEqual([
+      'sre-closed-loop',
+      'daily-briefing-cron',
+      'finops-cost-governance',
+    ])
+    for (const q of ['opencost.svc.plus', 'agent-api.guance.com', '#finops', 'C0CS9HY21HQ', '@finops-guance', '0 9 * * *', 'opencost.cur2']) {
+      expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: q }).map((s) => s.id)).toContain(
+        'finops-cost-governance',
+      )
+    }
     expect(filterAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, { query: '小红书' }).map((s) => s.id)).toEqual([
       'indie-content-factory',
     ])
@@ -105,6 +251,14 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
         hasHumanGate: true,
         roles: [{ id: 'checker', labelZh: '发布核验' }],
         recommendedPlugins: ['@nanmicoder/dsh-agent-teams'],
+        requiredSkills: [{ id: 'ci-cd-workflow-spec', required: true }],
+        workspaces: [{ id: 'main', labelZh: '主仓', pathHint: 'xworkmate-app', role: 'primary', readOnly: true }],
+        knowledgeBases: [{ id: 'kb-1', labelZh: '成本基线', sourceHint: 'docs/finops.md', readOnly: true }],
+        automations: [{ id: 'auto-1', labelZh: '日报巡检', schedule: '0 9 * * *', mode: 'read-only' }],
+        taskIngestions: [{ id: 'ing-1', labelZh: 'Slack 提及', source: 'dsh-slack', triggerType: 'mention' }],
+        mcpServices: [{ id: 'mcp-1', label: 'OpenCost', endpoint: 'https://opencost.svc.plus/mcp', readOnly: true }],
+        messageChannels: [{ id: 'ch-1', labelZh: '#finops', provider: 'slack', target: '#finops (C0CS9HY21HQ)' }],
+        collaboration: { topologyZh: '#finops 单 Thread 接力协同', threadIsolation: true, mentionOnly: true, maxBotRelays: 3 },
       }),
     )
     expect(singleResult.ok).toBe(true)
@@ -121,6 +275,18 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       expect(singleResult.templates[0].recommendedPlugins).toEqual([
         { id: '@nanmicoder/dsh-agent-teams', label: '@nanmicoder/dsh-agent-teams' },
       ])
+      expect(singleResult.templates[0].requiredSkills).toEqual([
+        { id: 'ci-cd-workflow-spec', label: 'ci-cd-workflow-spec', required: true },
+      ])
+      expect(singleResult.templates[0].workspaces).toEqual([
+        { id: 'main', labelZh: '主仓', labelEn: '主仓', pathHint: 'xworkmate-app', role: 'primary', readOnly: true },
+      ])
+      expect(singleResult.templates[0].knowledgeBases).toHaveLength(1)
+      expect(singleResult.templates[0].automations).toHaveLength(1)
+      expect(singleResult.templates[0].taskIngestions).toHaveLength(1)
+      expect(singleResult.templates[0].mcpServices).toHaveLength(1)
+      expect(singleResult.templates[0].messageChannels).toHaveLength(1)
+      expect(singleResult.templates[0].collaboration).toMatchObject({ threadIsolation: true })
     }
 
     const arrayResult = parseCustomScenarioTemplates(
@@ -186,14 +352,14 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     ]
 
     const merged = mergeAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, customList)
-    expect(merged).toHaveLength(7)
+    expect(merged).toHaveLength(10)
     expect(merged[0].titleZh).toBe('定制 SRE 闭环')
     expect(merged[0].source).toBe('custom')
-    expect(merged[6].id).toBe('custom-extra')
+    expect(merged[9].id).toBe('custom-extra')
     expect(CURATED_AGENT_TEAM_SCENARIOS[0].titleZh).toBe('观测驱动 SRE 自动闭环')
 
     const restored = mergeAgentTeamScenarios(CURATED_AGENT_TEAM_SCENARIOS, [])
-    expect(restored).toHaveLength(6)
+    expect(restored).toHaveLength(9)
     expect(restored[0].titleZh).toBe('观测驱动 SRE 自动闭环')
   })
 
@@ -246,7 +412,7 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     expect(selectConversationPanel).toHaveBeenCalledTimes(2)
   })
 
-  it('renders 6 curated cards, human-gate badges, role chains, deliverables, and bot-team.catalog extra slot cards', () => {
+  it('renders 9 curated cards, human-gate badges, role chains, plugins, skills, workspaces, and bot-team.catalog extra slot cards', () => {
     const html = renderToStaticMarkup(
       createElement(AgentTeamsCatalogSection, {
         locale: 'zh',
@@ -255,19 +421,25 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     )
 
     expect(html).toContain('data-xw-scenario-catalog="true"')
-    expect(html.match(/data-xw-scenario-card=/g)).toHaveLength(6)
-    expect(html.match(/data-xw-scenario-visual="true"/g)).toHaveLength(6)
-    expect(html.match(/data-xw-scenario-cover=/g)).toHaveLength(6)
-    expect(html.match(/data-xw-scenario-hover-detail=/g)).toHaveLength(6)
+    expect(html.match(/data-xw-scenario-card=/g)).toHaveLength(9)
+    expect(html.match(/data-xw-scenario-visual="true"/g)).toHaveLength(9)
+    expect(html.match(/data-xw-scenario-cover=/g)).toHaveLength(9)
+    expect(html.match(/data-xw-scenario-hover-detail=/g)).toHaveLength(9)
     expect(html).toContain('观测驱动 SRE 自动闭环')
     expect(html).toContain('每日值守巡检 &amp; 晨报生成')
     expect(html).toContain('多仓 PR 联合评审 &amp; 安全门禁')
     expect(html).toContain('技术内容多端创作工厂')
     expect(html).toContain('多格式文件清洗 &amp; 账单/日志对账')
     expect(html).toContain('竞品与开源生态深度调研')
+    expect(html).toContain('五端协同构建 &amp; 合规发版闭环')
+    expect(html).toContain('FinOps 多云成本归因与协作闭环')
+    expect(html).toContain('官网增长、SEO/GEO 与投放交付闭环')
     expect(html).toContain('人工审批闸门')
     expect(html).toContain('Inspector (观测采集)')
     expect(html).toContain('data-xw-scenario-deliverable')
+    expect(html).toContain('data-xw-scenario-plugins="finops-cost-governance"')
+    expect(html).toContain('data-xw-scenario-skills="finops-cost-governance"')
+    expect(html).toContain('data-xw-scenario-workspaces="finops-cost-governance"')
     expect(html).toContain('data-extra-catalog-card="third-party"')
   })
 
@@ -299,8 +471,8 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
 
     expect(listener).toHaveBeenCalledTimes(1)
     expect(registry.getPluginTemplates()).toHaveLength(1)
-    expect(registry.getSnapshot()).toHaveLength(7)
-    expect(registry.getSnapshot()[6]).toMatchObject({
+    expect(registry.getSnapshot()).toHaveLength(10)
+    expect(registry.getSnapshot()[9]).toMatchObject({
       id: 'plugin-k8s-audit',
       source: 'plugin',
       ownerPluginId: '@community/dsh-k3s-ops',
@@ -312,7 +484,7 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
         registry,
       }),
     )
-    expect(htmlWithPlugin.match(/data-xw-scenario-card=/g)).toHaveLength(7)
+    expect(htmlWithPlugin.match(/data-xw-scenario-card=/g)).toHaveLength(10)
     expect(htmlWithPlugin).toContain('data-xw-scenario-plugin-source="@community/dsh-k3s-ops"')
 
     const precedenceMerged = mergeAgentTeamScenarios(
@@ -334,13 +506,13 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
       ],
     )
     expect(precedenceMerged[0]).toMatchObject({ titleZh: '插件增强 SRE 闭环', source: 'plugin' })
-    expect(precedenceMerged[6]).toMatchObject({ titleZh: '用户覆盖插件模板', source: 'custom' })
+    expect(precedenceMerged[9]).toMatchObject({ titleZh: '用户覆盖插件模板', source: 'custom' })
 
     disposePlugin()
     unsubscribe()
     expect(listener).toHaveBeenCalledTimes(2)
     expect(registry.getPluginTemplates()).toHaveLength(0)
-    expect(registry.getSnapshot()).toHaveLength(6)
+    expect(registry.getSnapshot()).toHaveLength(9)
   })
 
   it('supports user-customizable pin selection, persistent pin order, pinned-first sorting, and SSR markers', () => {
@@ -419,6 +591,50 @@ describe('AgentTeams Scenario Catalog domain & view', () => {
     expect(html).toContain('data-slot="bot-team.status-cards"')
     expect(html).toContain('data-slot="bot-team.sections"')
     expect(html).toContain('data-slot="bot-team.scenario-detail"')
+    expect(html).toContain('data-xw-scenario-plugins="sre-closed-loop"')
+    expect(html).toContain('data-xw-scenario-skills="sre-closed-loop"')
+    expect(html).toContain('data-xw-scenario-workspaces="sre-closed-loop"')
     expect(html).toContain('data-xw-scenario-prompt-preview="true"')
+    expect(html).not.toContain('data-xw-open-sidebar=')
+    expect(html).not.toContain('data-xw-open-sidebar-slack-apps=')
+
+    const finopsHtml = renderToStaticMarkup(
+      createElement(AgentTeamScenarioDetailView, {
+        template: CURATED_AGENT_TEAM_SCENARIOS[7],
+        locale: 'zh',
+        isPinned: false,
+        onBack: () => undefined,
+        onTogglePin: () => undefined,
+        onOpenSidebarWebApp: () => undefined,
+      }),
+    )
+    expect(finopsHtml).toContain('data-xw-scenario-config-dims="finops-cost-governance"')
+    expect(finopsHtml).toContain('data-xw-scenario-knowledge="finops-cost-governance"')
+    expect(finopsHtml).toContain('data-xw-scenario-automations="finops-cost-governance"')
+    expect(finopsHtml).toContain('data-xw-scenario-ingestions="finops-cost-governance"')
+    expect(finopsHtml).toContain('data-xw-scenario-mcps="finops-cost-governance"')
+    expect(finopsHtml).toContain('data-xw-scenario-channels="finops-cost-governance"')
+    expect(finopsHtml).toContain('data-xw-scenario-collaboration="finops-cost-governance"')
+    expect(finopsHtml).toContain('data-xw-open-sidebar="beakro"')
+    expect(finopsHtml).toContain('data-xw-open-sidebar="slack"')
+    expect(finopsHtml).toContain('data-xw-open-sidebar-slack-apps="true"')
+
+    const growthHtml = renderToStaticMarkup(
+      createElement(AgentTeamScenarioDetailView, {
+        template: CURATED_AGENT_TEAM_SCENARIOS[8],
+        locale: 'zh',
+        isPinned: false,
+        onBack: () => undefined,
+        onTogglePin: () => undefined,
+      }),
+    )
+    expect(growthHtml).toContain('data-xw-scenario-detail="web-growth-seo-ads-loop"')
+    expect(growthHtml).toContain('data-xw-scenario-config-dims="web-growth-seo-ads-loop"')
+    expect(growthHtml).toContain('data-xw-scenario-knowledge="web-growth-seo-ads-loop"')
+    expect(growthHtml).toContain('data-xw-scenario-automations="web-growth-seo-ads-loop"')
+    expect(growthHtml).toContain('data-xw-scenario-ingestions="web-growth-seo-ads-loop"')
+    expect(growthHtml).toContain('data-xw-scenario-mcps="web-growth-seo-ads-loop"')
+    expect(growthHtml).toContain('data-xw-scenario-channels="web-growth-seo-ads-loop"')
+    expect(growthHtml).toContain('data-xw-scenario-collaboration="web-growth-seo-ads-loop"')
   })
 })

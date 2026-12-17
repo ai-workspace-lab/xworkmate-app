@@ -388,9 +388,50 @@ export const CSS = `
 }
 
 .dsh-conn-input:focus,
-.dsh-conn-select:focus {
+.dsh-conn-select:focus,
+.dsh-conn-textarea:focus {
   outline: 2px solid var(--conn-focus);
   outline-offset: 1px;
+}
+
+.dsh-conn-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--conn-border);
+  background: var(--conn-fill-soft);
+}
+
+.dsh-conn-mode-tab {
+  font: inherit;
+  border: none;
+  background: transparent;
+  color: var(--conn-text-secondary);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dsh-conn-mode-tab[data-active="true"] {
+  background: var(--conn-accent-soft);
+  color: var(--conn-accent);
+}
+
+.dsh-conn-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--conn-border);
+  background: var(--conn-fill-soft);
+  color: var(--conn-text);
+  resize: vertical;
+  min-height: 170px;
 }
 
 .dsh-conn-banner {

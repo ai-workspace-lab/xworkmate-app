@@ -1,3 +1,5 @@
+import { SCENARIO_CONFIG_DIMENSIONS_CSS } from './scenario-config-styles.js'
+
 export const LAYOUT_INJECTED_CSS = `
 .xw-bot-team-panel {
   padding: calc(16px + var(--dsh-frame-top-clearance, 0px)) 24px 28px;
@@ -418,6 +420,37 @@ export const LAYOUT_INJECTED_CSS = `
   color: var(--xw-accent-text, #0B57D0);
   border-color: var(--xw-focus-ring, #0B57D0);
 }
+.xw-scenario-skills,
+.xw-scenario-workspaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.xw-scenario-skill-chip,
+.xw-scenario-workspace-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: var(--xw-radius-chip, 6px);
+  background: var(--xw-surface-secondary, #F4F6FA);
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  color: var(--xw-text-secondary, #667085);
+}
+.xw-scenario-skill-chip.is-required {
+  background: var(--xw-accent-muted, #E8F0FB);
+  color: var(--xw-accent-text, #0B57D0);
+  border-color: var(--xw-focus-ring, #0B57D0);
+}
+.xw-scenario-workspace-chip {
+  color: var(--xw-text-primary, #1C1B1F);
+}
+.xw-scenario-workspace-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--xw-text-muted, #667085);
+}
 .xw-scenario-actions {
   display: flex;
   gap: 7px;
@@ -681,4 +714,86 @@ export const LAYOUT_INJECTED_CSS = `
     display: none;
   }
 }
-`
+.xw-web-pane-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  background: var(--xw-canvas-bg, #FFFFFF);
+  color: var(--xw-text-primary, #1C1B1F);
+}
+.xw-web-pane-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  padding-top: calc(8px + var(--dsh-frame-top-clearance, 0px));
+  border-bottom: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: var(--xw-surface-primary, #FFFFFF);
+  flex-shrink: 0;
+}
+.xw-web-pane-switcher,
+.xw-web-pane-nav-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.xw-web-pane-url-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.xw-web-pane-url-input {
+  flex: 1 1 auto;
+  max-width: none;
+  min-width: 140px;
+}
+.xw-web-pane-error {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #B42318;
+  background: rgba(239, 68, 68, 0.08);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.25);
+}
+.xw-web-pane-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.xw-web-pane-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #FFFFFF;
+}
+.xw-web-pane-native-placeholder,
+.xw-web-pane-fallback-card {
+  margin: auto;
+  max-width: 520px;
+  padding: 24px;
+  border-radius: var(--xw-radius-card, 14px);
+  border: 1px solid var(--xw-border-subtle, #E4E8F0);
+  background: var(--xw-surface-primary, #FFFFFF);
+  text-align: center;
+}
+.xw-web-pane-fallback-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.xw-web-pane-fallback-desc {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--xw-text-secondary, #667085);
+  overflow-wrap: anywhere;
+}
+` + SCENARIO_CONFIG_DIMENSIONS_CSS

@@ -27,6 +27,11 @@ import {
 } from './scenario-memory-synthesizer.js'
 
 import { LAYOUT_INJECTED_CSS } from './workbench-styles.js'
+import {
+  WebWorkspacePanel,
+  requestWebWorkspaceNavigation,
+  type WebWorkspaceAppId,
+} from './web-workspace-panel.js'
 
 export * from './index.js'
 
@@ -119,6 +124,7 @@ export function BotTeamPanel({
   onLaunchScenario,
   onPinToHome,
   onSynthesizeViaAgent,
+  onOpenSidebarWebApp,
   registry,
   locale = 'zh',
   initialActiveScenarioId = null,
@@ -129,6 +135,7 @@ export function BotTeamPanel({
   onLaunchScenario?: (template: AgentTeamScenarioTemplate) => void
   onPinToHome?: (template: AgentTeamScenarioTemplate) => void
   onSynthesizeViaAgent?: (prompt: string) => void
+  onOpenSidebarWebApp?: (appId: WebWorkspaceAppId, url?: string) => void
   registry?: AgentTeamScenarioCatalogRegistry
   locale?: 'zh' | 'en'
   initialActiveScenarioId?: string | null
@@ -182,6 +189,7 @@ export function BotTeamPanel({
             onTogglePin={handleTogglePin}
             onPinToHome={onPinToHome}
             onLaunchTemplate={onLaunchScenario}
+            onOpenSidebarWebApp={onOpenSidebarWebApp}
             statusCardsSlot={statusCardsSlot}
             liveSectionSlot={liveSectionSlot}
             detailSlot={detailSlot}
@@ -241,6 +249,7 @@ function ConnectedBotTeamPanel({
   onLaunchScenario,
   onPinToHome,
   onSynthesizeViaAgent,
+  onOpenSidebarWebApp,
   renderSlot,
 }: {
   ctx: CordisClientContext
@@ -250,6 +259,7 @@ function ConnectedBotTeamPanel({
   onLaunchScenario: (template: AgentTeamScenarioTemplate, locale?: 'zh' | 'en') => void
   onPinToHome: (template: AgentTeamScenarioTemplate, locale?: 'zh' | 'en') => void
   onSynthesizeViaAgent: (prompt: string) => void
+  onOpenSidebarWebApp?: (appId: WebWorkspaceAppId, url?: string) => void
   renderSlot?: (slotName: string, ownerProps: Record<string, unknown>) => ReactNode
 }): ReactElement {
   const localeService = ctx.get<LocaleServiceLike>('locale')
@@ -268,7 +278,35 @@ function ConnectedBotTeamPanel({
     onLaunchScenario: (template) => onLaunchScenario(template, resolvedLocale),
     onPinToHome: (template) => onPinToHome(template, resolvedLocale),
     onSynthesizeViaAgent,
+    onOpenSidebarWebApp,
     renderSlot,
+  })
+}
+
+function ConnectedWebWorkspacePanel({
+  ctx,
+  appId,
+  onSwitchApp,
+  onBackToChat,
+}: {
+  ctx: CordisClientContext
+  appId: WebWorkspaceAppId
+  onSwitchApp: (nextAppId: WebWorkspaceAppId) => void
+  onBackToChat: () => void
+}): ReactElement {
+  const localeService = ctx.get<LocaleServiceLike>('locale')
+  const activeLocale = useSyncExternalStore(
+    (listener) => (localeService?.subscribe ? localeService.subscribe(listener) : () => undefined),
+    () => localeService?.getSnapshot?.()?.active ?? 'zh',
+    () => 'zh',
+  )
+  const resolvedLocale: 'zh' | 'en' = activeLocale.startsWith('zh') ? 'zh' : 'en'
+
+  return createElement(WebWorkspacePanel, {
+    appId,
+    locale: resolvedLocale,
+    onSwitchApp,
+    onBackToChat,
   })
 }
 
@@ -386,6 +424,13 @@ export function apply(ctx: CordisClientContext): void {
     dispatchPromptToTaskSession(prompt, 'append')
   }
 
+  const handleOpenSidebarWebApp = (appId: WebWorkspaceAppId, url?: string): void => {
+    if (url) {
+      requestWebWorkspaceNavigation(appId, url)
+    }
+    ctx.layout.selectPanel(appId === 'beakro' ? 'beakro-web' : 'slack-web')
+  }
+
   ctx.slots.inject('main', () =>
     ctx.slots.register(
       {
@@ -407,6 +452,7 @@ export function apply(ctx: CordisClientContext): void {
           onLaunchScenario: handleLaunchScenario,
           onPinToHome: handlePinToHome,
           onSynthesizeViaAgent: handleSynthesizeViaAgent,
+          onOpenSidebarWebApp: handleOpenSidebarWebApp,
           renderSlot,
         }),
     ),
@@ -416,6 +462,40 @@ export function apply(ctx: CordisClientContext): void {
     ctx.slots.register(
       { name: 'sidebar.panellist', id: 'bot-team', order: 5, label: () => 'Bot 团队' },
       ({ size }: { size?: number }) => <BotTeamIcon size={size} />,
+    ),
+  )
+
+  const handleSwitchWebApp = (nextAppId: WebWorkspaceAppId): void => {
+    ctx.layout.selectPanel(nextAppId === 'beakro' ? 'beakro-web' : 'slack-web')
+  }
+
+  const handleBackToChat = (): void => {
+    ctx.layout.selectPanel(null)
+  }
+
+  ctx.slots.inject('main', () =>
+    ctx.slots.register(
+      { name: 'main', key: 'beakro-web' },
+      () =>
+        createElement(ConnectedWebWorkspacePanel, {
+          ctx,
+          appId: 'beakro',
+          onSwitchApp: handleSwitchWebApp,
+          onBackToChat: handleBackToChat,
+        }),
+    ),
+  )
+
+  ctx.slots.inject('main', () =>
+    ctx.slots.register(
+      { name: 'main', key: 'slack-web' },
+      () =>
+        createElement(ConnectedWebWorkspacePanel, {
+          ctx,
+          appId: 'slack',
+          onSwitchApp: handleSwitchWebApp,
+          onBackToChat: handleBackToChat,
+        }),
     ),
   )
 

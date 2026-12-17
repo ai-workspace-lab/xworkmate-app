@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xworkmate/shell/embedded_web_pane.dart';
 import 'package:xworkmate/shell/native_bridge.dart';
 
 class FakeSecureStore implements ShellSecureStore {
@@ -365,6 +367,160 @@ void main() {
       );
       expect(badExts.ok, isFalse);
       expect(badExts.error?.code, 'invalid_extensions');
+    });
+
+    test('embedded web pane methods enforce pane allowlists, HTTPS URLs, bounds, and actions', () async {
+      final shown = <Map<String, Object?>>[];
+      var hiddenCount = 0;
+      final controlled = <Map<String, Object?>>[];
+
+      final paneBridge = NativeBridgeDispatcher(
+        onShowEmbeddedWebPane: (id, url, bounds) async {
+          shown.add(<String, Object?>{'id': id, 'url': url, 'bounds': bounds});
+        },
+        onHideEmbeddedWebPane: () async {
+          hiddenCount += 1;
+        },
+        onControlEmbeddedWebPane: (id, action, url) async {
+          controlled.add(<String, Object?>{'id': id, 'action': action, 'url': url});
+        },
+        operatingSystem: 'macos',
+      );
+
+      final showBeakro = await paneBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 50,
+          'method': 'showEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'beakro',
+            'url': 'https://beakro.guance.com/',
+            'left': 72,
+            'top': 50,
+            'width': 900,
+            'height': 700,
+          },
+        }),
+      );
+      expect(showBeakro.ok, isTrue);
+      expect(showBeakro.result, <String, dynamic>{'shown': true});
+      expect(shown.single['id'], 'beakro');
+      expect(shown.single['url'], Uri.parse('https://beakro.guance.com/'));
+      expect(shown.single['bounds'], const Rect.fromLTWH(72, 50, 900, 700));
+
+      final showSlack = await paneBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 51,
+          'method': 'showEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'slack',
+            'url': 'https://app.slack.com/client',
+            'left': 72,
+            'top': 50,
+            'width': 900,
+            'height': 700,
+          },
+        }),
+      );
+      expect(showSlack.ok, isTrue);
+
+      final controlReload = await paneBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 52,
+          'method': 'controlEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'slack',
+            'action': 'reload',
+          },
+        }),
+      );
+      expect(controlReload.ok, isTrue);
+      expect(controlled.single['action'], EmbeddedWebPaneAction.reload);
+
+      final hideRes = await paneBridge.dispatch(
+        jsonEncode(<String, dynamic>{
+          'id': 53,
+          'method': 'hideEmbeddedWebPane',
+        }),
+      );
+      expect(hideRes.ok, isTrue);
+      expect(hideRes.result, <String, dynamic>{'hidden': true});
+      expect(hiddenCount, 1);
+
+      final rejections = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'bad-pane',
+          'method': 'showEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'unknown',
+            'url': 'https://beakro.guance.com/',
+            'left': 0,
+            'top': 0,
+            'width': 100,
+            'height': 100,
+          },
+        },
+        <String, dynamic>{
+          'id': 'bad-host',
+          'method': 'showEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'beakro',
+            'url': 'https://evil.example.com/',
+            'left': 0,
+            'top': 0,
+            'width': 100,
+            'height': 100,
+          },
+        },
+        <String, dynamic>{
+          'id': 'cross-pane-host',
+          'method': 'showEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'beakro',
+            'url': 'https://app.slack.com/client',
+            'left': 0,
+            'top': 0,
+            'width': 100,
+            'height': 100,
+          },
+        },
+        <String, dynamic>{
+          'id': 'bad-scheme',
+          'method': 'showEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'slack',
+            'url': 'http://app.slack.com/client',
+            'left': 0,
+            'top': 0,
+            'width': 100,
+            'height': 100,
+          },
+        },
+        <String, dynamic>{
+          'id': 'bad-bounds',
+          'method': 'showEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'slack',
+            'url': 'https://app.slack.com/client',
+            'left': 0,
+            'top': 0,
+            'width': 0,
+            'height': 100,
+          },
+        },
+        <String, dynamic>{
+          'id': 'bad-action',
+          'method': 'controlEmbeddedWebPane',
+          'params': <String, dynamic>{
+            'id': 'slack',
+            'action': 'evalJs',
+          },
+        },
+      ];
+
+      for (final payload in rejections) {
+        final res = await paneBridge.dispatch(jsonEncode(payload));
+        expect(res.ok, isFalse, reason: 'Expected rejection for ${payload['id']}');
+      }
     });
   });
 }
