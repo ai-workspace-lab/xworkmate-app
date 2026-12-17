@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'dsh_runtime_supervisor.dart';
+import 'embedded_web_pane.dart';
 import 'native_bridge.dart';
 import 'shell_recovery_view.dart';
 
@@ -18,6 +19,13 @@ typedef ShellWebViewWidgetBuilder = Widget Function(
   Uri endpointUri,
   String? launchToken,
   NativeBridgeDispatcher bridge,
+);
+
+/// Builder hook allowing widget tests to stub an embedded external web pane.
+typedef EmbeddedWebPaneWidgetBuilder = Widget Function(
+  BuildContext context,
+  String paneId,
+  Uri initialUrl,
 );
 
 /// Optional override hook for diagnostics export from the recovery sheet.
@@ -52,6 +60,8 @@ class ShellWebViewPage extends StatelessWidget {
     required this.supervisor,
     required this.nativeBridge,
     this.webViewBuilder,
+    this.embeddedWebPaneController,
+    this.embeddedWebPaneBuilder,
     this.uiReadyTimeout = const Duration(seconds: 15),
     this.onExportDiagnostics,
   });
@@ -59,6 +69,8 @@ class ShellWebViewPage extends StatelessWidget {
   final DshRuntimeSupervisor supervisor;
   final NativeBridgeDispatcher nativeBridge;
   final ShellWebViewWidgetBuilder? webViewBuilder;
+  final EmbeddedWebPaneController? embeddedWebPaneController;
+  final EmbeddedWebPaneWidgetBuilder? embeddedWebPaneBuilder;
   final Duration uiReadyTimeout;
   final ShellExportDiagnosticsHandler? onExportDiagnostics;
 
@@ -156,11 +168,16 @@ class ShellWebViewPage extends StatelessWidget {
               );
             }
             final builder = webViewBuilder ?? _buildDefaultWebView;
-            final webView = builder(
-              context,
-              endpoint,
-              state.launchToken,
-              nativeBridge,
+            final webView = _ShellEmbeddedWebPaneHost(
+              nativeBridge: nativeBridge,
+              controller: embeddedWebPaneController,
+              paneBuilder: embeddedWebPaneBuilder,
+              child: builder(
+                context,
+                endpoint,
+                state.launchToken,
+                nativeBridge,
+              ),
             );
             if (!state.isSafeMode) {
               return webView;
@@ -392,6 +409,189 @@ class _DefaultDshWebViewState extends State<_DefaultDshWebView> {
   @override
   Widget build(BuildContext context) {
     return WebViewWidget(controller: _controller);
+  }
+}
+
+class _ShellEmbeddedWebPaneHost extends StatefulWidget {
+  const _ShellEmbeddedWebPaneHost({
+    required this.nativeBridge,
+    required this.child,
+    this.controller,
+    this.paneBuilder,
+  });
+
+  final NativeBridgeDispatcher nativeBridge;
+  final EmbeddedWebPaneController? controller;
+  final EmbeddedWebPaneWidgetBuilder? paneBuilder;
+  final Widget child;
+
+  @override
+  State<_ShellEmbeddedWebPaneHost> createState() =>
+      _ShellEmbeddedWebPaneHostState();
+}
+
+class _ShellEmbeddedWebPaneHostState extends State<_ShellEmbeddedWebPaneHost> {
+  late EmbeddedWebPaneController _controller;
+  late bool _ownsController;
+  final Map<String, WebViewController> _paneControllers =
+      <String, WebViewController>{};
+  final Map<String, Uri> _loadedInitialUrls = <String, Uri>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? EmbeddedWebPaneController();
+    _bindHandlers();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ShellEmbeddedWebPaneHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _controller.bindControlHandler(null);
+      if (_ownsController) {
+        _controller.dispose();
+      }
+      _ownsController = widget.controller == null;
+      _controller = widget.controller ?? EmbeddedWebPaneController();
+      _bindHandlers();
+    } else if (oldWidget.nativeBridge != widget.nativeBridge) {
+      oldWidget.nativeBridge.bindEmbeddedWebPaneHandlers();
+      _bindHandlers();
+    }
+  }
+
+  void _bindHandlers() {
+    _controller.bindControlHandler(_handleControlCommand);
+    widget.nativeBridge.bindEmbeddedWebPaneHandlers(
+      onShowEmbeddedWebPane: (id, url, bounds) async {
+        _controller.showPane(id: id, url: url, bounds: bounds);
+      },
+      onHideEmbeddedWebPane: () async {
+        _controller.hidePane();
+      },
+      onControlEmbeddedWebPane: (id, action, url) async {
+        await _controller.controlPane(id: id, action: action, url: url);
+      },
+    );
+  }
+
+  WebViewController _ensurePaneWebViewController(String paneId, Uri initialUrl) {
+    final existing = _paneControllers[paneId];
+    if (existing != null) {
+      if (_loadedInitialUrls[paneId] != initialUrl) {
+        _loadedInitialUrls[paneId] = initialUrl;
+        unawaited(existing.loadRequest(initialUrl));
+      }
+      return existing;
+    }
+
+    // Isolated external WebView: no XWorkmateNativeBridge channel and no launch token.
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: (request) {
+            final target = Uri.tryParse(request.url);
+            if (target == null || target.scheme.toLowerCase() != 'https') {
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          },
+        ),
+      );
+    _paneControllers[paneId] = controller;
+    _loadedInitialUrls[paneId] = initialUrl;
+    unawaited(controller.loadRequest(initialUrl));
+    return controller;
+  }
+
+  Future<void> _handleControlCommand(
+    String id,
+    EmbeddedWebPaneAction action,
+    Uri? url,
+  ) async {
+    final controller = _paneControllers[id];
+    if (controller == null) {
+      return;
+    }
+    switch (action) {
+      case EmbeddedWebPaneAction.reload:
+        await controller.reload();
+      case EmbeddedWebPaneAction.goBack:
+        if (await controller.canGoBack()) {
+          await controller.goBack();
+        }
+      case EmbeddedWebPaneAction.goForward:
+        if (await controller.canGoForward()) {
+          await controller.goForward();
+        }
+      case EmbeddedWebPaneAction.navigate:
+        if (url != null) {
+          _loadedInitialUrls[id] = url;
+          await controller.loadRequest(url);
+        }
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.nativeBridge.bindEmbeddedWebPaneHandlers();
+    _controller.bindControlHandler(null);
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final panes = _controller.paneUrls;
+        if (panes.isEmpty) {
+          return widget.child;
+        }
+        final activeId = _controller.activePaneId;
+        final bounds = _controller.activeBounds;
+
+        return Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            widget.child,
+            for (final entry in panes.entries)
+              Builder(
+                builder: (context) {
+                  final isVisible = activeId == entry.key && bounds != null;
+                  final paneWidget = widget.paneBuilder != null
+                      ? widget.paneBuilder!(context, entry.key, entry.value)
+                      : WebViewWidget(
+                          controller: _ensurePaneWebViewController(
+                            entry.key,
+                            entry.value,
+                          ),
+                        );
+                  return Positioned(
+                    left: isVisible ? bounds.left : 0,
+                    top: isVisible ? bounds.top : 0,
+                    width: isVisible ? bounds.width : 0,
+                    height: isVisible ? bounds.height : 0,
+                    child: Offstage(
+                      offstage: !isVisible,
+                      child: KeyedSubtree(
+                        key: Key('embedded_web_pane_${entry.key}'),
+                        child: paneWidget,
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 

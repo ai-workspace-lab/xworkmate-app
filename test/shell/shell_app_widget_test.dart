@@ -551,5 +551,104 @@ void main() {
       expect(supervisor.state.phase, DshRuntimePhase.error);
       expect(supervisor.state.errorMessage, contains('Connection refused'));
     });
+
+    testWidgets('ShellWebViewPage switches warm Beakro and Slack embedded web panes and hides cleanly', (
+      tester,
+    ) async {
+      final runner = FakeDshProcessRunner((_, _) => FakeDshProcessHandle());
+      final httpClient = MockClient((_) async => http.Response('ok', 200));
+      final bridge = NativeBridgeDispatcher(operatingSystem: 'macos');
+
+      final supervisor = DshRuntimeSupervisor(
+        config: DshRuntimeConfig(
+          isMobilePlatform: false,
+          isDebugMode: false,
+          bundledRuntimeDir: runtimeDir.path,
+          userHomeDir: homeDir.path,
+        ),
+        processRunner: runner,
+        httpClient: httpClient,
+        portPicker: () async => 50129,
+        tokenGenerator: () => 'embedded-pane-token',
+        delayFn: (_) async {},
+      );
+      addTearDown(supervisor.dispose);
+
+      await tester.runAsync(() => supervisor.start());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ShellWebViewPage(
+            supervisor: supervisor,
+            nativeBridge: bridge,
+            webViewBuilder: (_, _, _, _) =>
+                const SizedBox(key: Key('shell_webview')),
+            embeddedWebPaneBuilder: (_, paneId, initialUrl) => Text(
+              'Pane:$paneId:${initialUrl.toString()}',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('shell_webview')), findsOneWidget);
+      expect(find.byKey(const Key('embedded_web_pane_beakro')), findsNothing);
+      expect(find.byKey(const Key('embedded_web_pane_slack')), findsNothing);
+
+      final showBeakroRes = await tester.runAsync(
+        () => bridge.dispatch(
+          jsonEncode(<String, dynamic>{
+            'id': 1,
+            'method': 'showEmbeddedWebPane',
+            'params': <String, dynamic>{
+              'id': 'beakro',
+              'url': 'https://beakro.guance.com/',
+              'left': 60,
+              'top': 44,
+              'width': 640,
+              'height': 480,
+            },
+          }),
+        ),
+      );
+      expect(showBeakroRes?.ok, isTrue);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('embedded_web_pane_beakro')), findsOneWidget);
+      expect(find.text('Pane:beakro:https://beakro.guance.com/'), findsOneWidget);
+
+      final showSlackRes = await tester.runAsync(
+        () => bridge.dispatch(
+          jsonEncode(<String, dynamic>{
+            'id': 2,
+            'method': 'showEmbeddedWebPane',
+            'params': <String, dynamic>{
+              'id': 'slack',
+              'url': 'https://app.slack.com/client',
+              'left': 60,
+              'top': 44,
+              'width': 640,
+              'height': 480,
+            },
+          }),
+        ),
+      );
+      expect(showSlackRes?.ok, isTrue);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('embedded_web_pane_slack')), findsOneWidget);
+      expect(find.byKey(const Key('embedded_web_pane_beakro')), findsNothing);
+
+      final hideRes = await tester.runAsync(
+        () => bridge.dispatch(
+          jsonEncode(<String, dynamic>{'id': 3, 'method': 'hideEmbeddedWebPane'}),
+        ),
+      );
+      expect(hideRes?.ok, isTrue);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('embedded_web_pane_beakro')), findsNothing);
+      expect(find.byKey(const Key('embedded_web_pane_slack')), findsNothing);
+    });
   });
 }

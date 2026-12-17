@@ -1,0 +1,10 @@
+{
+  "name": "@ai-workspace-lab/xworkmate-pkg-dsh-slack",
+  "version": "1.2.5",
+  "private": true,
+  "type": "module",
+  "description": "XWorkmate curated distro peer wrapper pinning dsh-slack@0.7.1 (no duplicate dsh.bundle.patch).",
+  "dependencies": {
+    "dsh-slack": "0.7.1"
+  }
+}

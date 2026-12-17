@@ -5,6 +5,6 @@
   "type": "module",
   "description": "XWorkmate curated distro peer wrapper pinning dsh-chat-import@0.26.9 (no duplicate dsh.bundle.patch).",
   "dependencies": {
-    "dsh-chat-import": "0.26.9"
+    "dsh-chat-import": "0.26.10"
   }
 }

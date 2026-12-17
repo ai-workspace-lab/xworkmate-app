@@ -32,3 +32,12 @@
     codex:
       enabled: true
       binary: codex
+
+# Configure dsh-slack default FinOps channel; tokens resolve strictly from
+# DSH_SLACK_TOKEN (xoxb-) and DSH_SLACK_APP_TOKEN (xapp-) or DSH Settings UI.
+# Never commit plaintext Slack tokens into profile YAML.
+- id: slack
+  config:
+    token: ''
+    appToken: ''
+    defaultChannel: 'C0CS9HY21HQ' # #finops (T0CS4JEK4TA/C0CS9HY21HQ)

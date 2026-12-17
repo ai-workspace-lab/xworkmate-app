@@ -108,6 +108,7 @@ describe('About page & dsh-distro plugin attributions', () => {
         'Nwflower',
         'liguobao',
         'omdsh-dev',
+        'STARDUSTLC666',
       ]) {
         expect(html).toContain(ownerToken)
       }

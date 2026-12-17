@@ -34,17 +34,43 @@ export type {
 } from './xworkmate-shell.js'
 export {
   isNativeShellAvailable,
+  hasEmbeddedWebPaneSupport,
   pickDirectory,
   openExternalUrl,
   getPlatformInfo,
   revealInFinder,
+  showEmbeddedWebPane,
+  hideEmbeddedWebPane,
+  controlEmbeddedWebPane,
   nativeBridgeClient,
 } from './native-bridge-client.js'
 export type {
   PickDirectoryOptions,
   PlatformInfo,
+  EmbeddedWebPaneId,
+  EmbeddedWebPaneAction,
+  EmbeddedWebPaneShowParams,
+  EmbeddedWebPaneControlParams,
   XWorkmateNativeBridge,
 } from './native-bridge-client.js'
+export {
+  WEB_WORKSPACE_URLS_STORAGE_KEY,
+  WEB_WORKSPACE_NAVIGATE_EVENT,
+  WEB_WORKSPACE_APPS,
+  getWebWorkspaceApp,
+  validateWebWorkspaceUrl,
+  readStoredWebWorkspaceUrls,
+  writeStoredWebWorkspaceUrl,
+  requestWebWorkspaceNavigation,
+  WebWorkspacePanel,
+} from './web-workspace-panel.js'
+export type {
+  WebWorkspaceAppId,
+  WebWorkspaceQuickLink,
+  WebWorkspaceAppDefinition,
+  ValidateWebWorkspaceUrlResult,
+  WebWorkspacePanelProps,
+} from './web-workspace-panel.js'
 export {
   CUSTOM_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
   PINNED_AGENT_TEAM_SCENARIOS_STORAGE_KEY,
@@ -68,6 +94,8 @@ export type {
   AgentTeamScenarioFilterCategory,
   AgentTeamRoleSpec,
   AgentTeamPluginRef,
+  AgentTeamSkillRef,
+  AgentTeamWorkspaceRef,
   AgentTeamScenarioTemplate,
   AgentTeamScenarioCatalogRegistry,
   AgentTeamScenarioLaunchHandlers,
@@ -76,6 +104,29 @@ export type {
   ScenarioCategoryMeta,
   ParseCustomScenarioResult,
 } from './agent-teams-catalog.js'
+export {
+  CURATED_SCENARIO_CONFIG_DIMENSIONS,
+  normalizeScenarioConfigDimensions,
+  extractScenarioConfigSearchTerms,
+  formatScenarioConfigAttachmentLines,
+} from './scenario-config-dimensions.js'
+export type {
+  AgentTeamKnowledgeBaseRef,
+  AgentTeamAutomationSpec,
+  TaskIngestionTriggerType,
+  AgentTeamTaskIngestionRef,
+  AgentTeamMcpServiceRef,
+  MessageChannelProvider,
+  AgentTeamMessageChannelRef,
+  AgentTeamCollaborationSpec,
+  AgentTeamScenarioConfigDimensions,
+} from './scenario-config-dimensions.js'
+export {
+  ScenarioConfigDimensionsView,
+} from './scenario-config-sections.js'
+export type {
+  ScenarioConfigDimensionsViewProps,
+} from './scenario-config-sections.js'
 export {
   AgentTeamsCatalogSection,
   AgentTeamScenarioDetailView,

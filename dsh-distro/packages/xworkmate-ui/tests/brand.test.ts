@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -129,5 +130,10 @@ describe('../src/brand/index.js', () => {
     expect(svg).toContain('width="24"')
     expect(title).toContain('XWorkmate')
     expect(title).toContain('Open-Source DeepSeek Harness Distribution')
+  })
+
+  it('disables upstream ui-brand-official in cordis.patch.yml so XWorkmate owns sidebar branding', () => {
+    const patchYml = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
+    expect(patchYml).toMatch(/- id:\s*ui-brand-official\s*\n\s*disabled:\s*true/)
   })
 })

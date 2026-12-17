@@ -1,3 +1,8 @@
+# Disable upstream official DeepSeek Harness sidebar branding so xworkmate-ui
+# owns the single-occupant `sidebar.brand.mark` and `sidebar.brand.name` slots.
+- id: ui-brand-official
+  disabled: true
+
 # Mount XWorkmate × DeepSeek Harness empty-state home hero & starter cards.
 - insert:
     - id: xworkmate-ui

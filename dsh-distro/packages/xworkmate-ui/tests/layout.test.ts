@@ -7,18 +7,27 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
+  WEB_WORKSPACE_APPS,
+  WebWorkspacePanel,
   XWORKMATE_NAV_ITEMS,
   XWORKMATE_SESSION_GROUPS,
   XWorkmateShell,
   clampSidebarWidth,
+  controlEmbeddedWebPane,
   dispatchNavAction,
   filterAndGroupSessions,
   getPlatformInfo,
+  hasEmbeddedWebPaneSupport,
+  hideEmbeddedWebPane,
   isNativeShellAvailable,
   openExternalUrl,
   pickDirectory,
+  readStoredWebWorkspaceUrls,
+  requestWebWorkspaceNavigation,
   revealInFinder,
+  showEmbeddedWebPane,
   toggleBetterSidebarDrawer,
+  validateWebWorkspaceUrl,
 } from '../src/index.js'
 
 afterEach(() => {
@@ -114,8 +123,8 @@ describe('../src/layout/index.js', () => {
     expect(renderedBotTeam).not.toContain('data-slot="bot-team.status-cards"')
     expect(renderedBotTeam).not.toContain('data-slot="bot-team.sections"')
     expect(renderedBotTeam).toContain('data-xw-scenario-catalog="true"')
-    expect(renderedBotTeam.match(/data-xw-scenario-card=/g)).toHaveLength(7)
-    expect(renderedBotTeam.match(/data-xw-scenario-visual="true"/g)).toHaveLength(7)
+    expect(renderedBotTeam.match(/data-xw-scenario-card=/g)).toHaveLength(9)
+    expect(renderedBotTeam.match(/data-xw-scenario-visual="true"/g)).toHaveLength(9)
     expect(renderedBotTeam).not.toContain('data-xw-dbot-section="reserved"')
 
     const renderedSreDetail = renderToStaticMarkup(
@@ -197,10 +206,26 @@ describe('../src/layout/index.js', () => {
         registry: catalogRegistry as Parameters<typeof BotTeamPanel>[0]['registry'],
       }),
     )
-    expect(renderedWithProvidedPlugin.match(/data-xw-scenario-card=/g)).toHaveLength(8)
+    expect(renderedWithProvidedPlugin.match(/data-xw-scenario-card=/g)).toHaveLength(10)
     expect(renderedWithProvidedPlugin).toContain('插件注入的扩展场景')
     expect(renderedWithProvidedPlugin).toContain('data-xw-scenario-plugin-source="@community/dsh-ext"')
     disposePluginTemplate()
+
+    expect(registered.some((opts) => opts.name === 'main' && opts.key === 'beakro-web')).toBe(true)
+    expect(registered.some((opts) => opts.name === 'main' && opts.key === 'slack-web')).toBe(true)
+    expect(registered.some((opts) => opts.name === 'sidebar.panellist' && opts.id === 'beakro-web')).toBe(false)
+    expect(registered.some((opts) => opts.name === 'sidebar.panellist' && opts.id === 'slack-web')).toBe(false)
+
+    const beakroFactory = registeredComponents.get('main:beakro-web')
+    const slackFactory = registeredComponents.get('main:slack-web')
+    expect(beakroFactory).toBeDefined()
+    expect(slackFactory).toBeDefined()
+    const beakroEl = beakroFactory?.({}) as { props?: { appId?: string; onSwitchApp?: (id: string) => void; onBackToChat?: () => void } }
+    expect(beakroEl?.props?.appId).toBe('beakro')
+    beakroEl?.props?.onSwitchApp?.('slack')
+    expect(selectPanel).toHaveBeenCalledWith('slack-web')
+    beakroEl?.props?.onBackToChat?.()
+    expect(selectPanel).toHaveBeenCalledWith(null)
 
     const button = SessionTerminalButton({ ctx: context, sessionId: 'current-session' })!
     expect(button.type).toBe('button')
@@ -372,5 +397,74 @@ describe('../src/layout/index.js', () => {
     expect(mod.isBuiltInPluginRemovable({ builtIn: false, removable: true })).toBe(true)
 
     expect(mod.DEFAULT_SERVICES.some((s) => s.id === 'xconnectOne' && s.label === 'XConnect-One Overlay')).toBe(true)
+  })
+
+  it('validates Beakro & Slack workspace URLs, renders browser iframe/fallback, and delegates native embedded panes', async () => {
+    expect(WEB_WORKSPACE_APPS.map((a) => a.id)).toEqual(['beakro', 'slack'])
+    expect(validateWebWorkspaceUrl('beakro', 'https://beakro.guance.com/')).toEqual({
+      ok: true,
+      url: 'https://beakro.guance.com/',
+    })
+    expect(validateWebWorkspaceUrl('slack', 'https://app.slack.com/client/T123/C456')).toEqual({
+      ok: true,
+      url: 'https://app.slack.com/client/T123/C456',
+    })
+    expect(validateWebWorkspaceUrl('beakro', 'http://beakro.guance.com/').ok).toBe(false)
+    expect(validateWebWorkspaceUrl('beakro', 'https://app.slack.com/client').ok).toBe(false)
+    expect(validateWebWorkspaceUrl('slack', 'https://evil.example.com/').ok).toBe(false)
+
+    // Browser mode: Beakro uses iframe, Slack uses fallback card
+    expect(hasEmbeddedWebPaneSupport()).toBe(false)
+    const beakroBrowserHtml = renderToStaticMarkup(createElement(WebWorkspacePanel, { appId: 'beakro' }))
+    expect(beakroBrowserHtml).toContain('data-xw-web-pane="beakro"')
+    expect(beakroBrowserHtml).toContain('data-xw-web-switch="beakro"')
+    expect(beakroBrowserHtml).toContain('data-xw-web-switch="slack"')
+    expect(beakroBrowserHtml).toContain('data-xw-web-iframe="beakro"')
+    expect(beakroBrowserHtml).toContain('https://beakro.guance.com/')
+
+    const slackBrowserHtml = renderToStaticMarkup(createElement(WebWorkspacePanel, { appId: 'slack' }))
+    expect(slackBrowserHtml).toContain('data-xw-web-pane="slack"')
+    expect(slackBrowserHtml).toContain('data-xw-web-fallback="slack"')
+    expect(slackBrowserHtml).toContain('data-xw-web-fallback-open="slack"')
+    expect(slackBrowserHtml).toContain('https://app.slack.com/client/T0CS4JEK4TA/C0CS9HY21HQ')
+    expect(slackBrowserHtml).toContain('data-xw-web-quicklink="slack-client"')
+    expect(slackBrowserHtml).toContain('data-xw-web-quicklink="slack-apps"')
+    expect(slackBrowserHtml).not.toContain('data-xw-web-iframe="slack"')
+
+    const webStore = new Map<string, string>()
+    const fakeWebStorage = {
+      getItem: (key: string) => webStore.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        webStore.set(key, value)
+      },
+    }
+    expect(requestWebWorkspaceNavigation('slack', 'https://api.slack.com/apps', fakeWebStorage)).toBe(true)
+    expect(readStoredWebWorkspaceUrls(fakeWebStorage)).toEqual({ slack: 'https://api.slack.com/apps' })
+
+    // Native Flutter shell mode: delegates show/hide/control to window.xworkmateNative
+    const showMock = vi.fn().mockResolvedValue({ shown: true })
+    const hideMock = vi.fn().mockResolvedValue({ hidden: true })
+    const controlMock = vi.fn().mockResolvedValue({ handled: true })
+    ;(globalThis as Record<string, unknown>).window = {
+      xworkmateNative: {
+        showEmbeddedWebPane: showMock,
+        hideEmbeddedWebPane: hideMock,
+        controlEmbeddedWebPane: controlMock,
+      },
+    }
+
+    expect(hasEmbeddedWebPaneSupport()).toBe(true)
+    const slackNativeHtml = renderToStaticMarkup(createElement(WebWorkspacePanel, { appId: 'slack' }))
+    expect(slackNativeHtml).toContain('data-xw-web-native="true"')
+    expect(slackNativeHtml).toContain('data-xw-web-native-host="slack"')
+
+    await expect(
+      showEmbeddedWebPane({ id: 'beakro', url: 'https://beakro.guance.com/', left: 64, top: 48, width: 900, height: 700 }),
+    ).resolves.toBe(true)
+    await expect(controlEmbeddedWebPane({ id: 'beakro', action: 'reload' })).resolves.toBe(true)
+    await expect(hideEmbeddedWebPane()).resolves.toBe(true)
+    expect(showMock).toHaveBeenCalledTimes(1)
+    expect(controlMock).toHaveBeenCalledWith({ id: 'beakro', action: 'reload' })
+    expect(hideMock).toHaveBeenCalledTimes(1)
   })
 })

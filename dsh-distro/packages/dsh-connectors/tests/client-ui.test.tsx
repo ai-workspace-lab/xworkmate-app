@@ -198,3 +198,81 @@ test('Vault Server drawer tests unsaved baseUrl/token and supports ~/.vault-toke
     globalThis.fetch = prevFetch
   }
 })
+
+test('Custom MCP drawer supports switching to JSON / Batch List mode and importing multiple servers', async () => {
+  const mockConnectors = BUILTIN_CONNECTORS.map((definition) => ({
+    definition,
+    settings: { enabled: false },
+    credential: { configured: false, writable: true },
+    runtime: { id: definition.id, state: 'disconnected' as const, tools: [] },
+  }))
+
+  const requests: Array<{ url: string; body: Record<string, unknown> }> = []
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    const target = String(url)
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
+    if (init?.method === 'POST') {
+      requests.push({ url: target, body })
+    }
+    return new Response(JSON.stringify({ connectors: mockConnectors }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof fetch
+
+  try {
+    await mountWithWindow(async ({ win, container, render }) => {
+      await render(<ConnectorsSettingsPage t={(k) => dictionaries.zh[k]} />)
+      const addCustomBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+        (b.textContent ?? '').includes('+ 自定义 MCP'),
+      )
+      assert.ok(addCustomBtn)
+      await act(async () => {
+        addCustomBtn.click()
+      })
+
+      const jsonTab = container.querySelector('[data-dsh-conn-custom-mode="json"]') as HTMLButtonElement | null
+      assert.ok(jsonTab)
+      assert.ok((jsonTab.textContent ?? '').includes('JSON / 批量导入'))
+      await act(async () => {
+        jsonTab.click()
+      })
+
+      const textarea = container.querySelector('[data-dsh-conn-json-input="true"]') as HTMLTextAreaElement | null
+      assert.ok(textarea)
+      const tracker = (textarea as unknown as { _valueTracker?: { setValue: (v: string) => void } })._valueTracker
+      const prev = textarea.value
+      textarea.value = JSON.stringify({
+        mcpServers: {
+          obsyAgentTeams: {
+            type: 'http',
+            url: 'https://agent-api.guance.com/mcp',
+            headers: { Authorization: 'Bearer sample-tok' },
+          },
+          'opencost-homelab': {
+            type: 'http',
+            url: 'https://opencost.svc.plus/mcp',
+            headers: { Authorization: 'Basic YWRtaW46cGFzcw==' },
+          },
+        },
+      })
+      if (tracker) tracker.setValue(prev)
+      await act(async () => {
+        textarea.dispatchEvent(new win.Event('input', { bubbles: true }))
+      })
+
+      const batchBtn = container.querySelector('[data-dsh-conn-batch-import="true"]') as HTMLButtonElement | null
+      assert.ok(batchBtn)
+      assert.equal(batchBtn.disabled, false)
+      await act(async () => {
+        batchBtn.click()
+      })
+
+      assert.equal(requests.filter((r) => r.url === '/plugins/connectors/custom').length, 2)
+      assert.equal(requests.filter((r) => r.url === '/plugins/connectors/token').length, 2)
+    })
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})

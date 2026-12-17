@@ -34,8 +34,8 @@ export interface DistroInfoSummary {
 
 export const XWORKMATE_DISTRO_INFO: DistroInfoSummary = Object.freeze({
   name: 'XWorkmate',
-  version: '1.2.4',
-  kernelVersion: '0.2.2-rc.5',
+  version: '1.2.5',
+  kernelVersion: '0.3.0-rc.1',
   license: 'Apache-2.0',
   repository: 'https://github.com/ai-workspace-lab/xworkmate-app',
   upstreamKernelRepository: 'https://github.com/deepseek-ai/deepseek-harness',
@@ -56,7 +56,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   // ── 1. DSH Kernel (4) ───────────────────────────────────────────────────────
   {
     name: '@deepseek-ai/dsh',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'kernel',
     source: 'kernel',
     license: 'MIT',
@@ -70,7 +70,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@deepseek-ai/dsh-base',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'kernel',
     source: 'kernel',
     license: 'MIT',
@@ -84,7 +84,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@deepseek-ai/dsh-web-app',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'kernel',
     source: 'kernel',
     license: 'MIT',
@@ -98,7 +98,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'kernel',
     source: 'kernel',
     license: 'MIT',
@@ -128,7 +128,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: 'dshmarket',
-    version: '1.85.1',
+    version: '1.88.2',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -143,7 +143,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@deepseek-ai/dsh-browser-use',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -157,7 +157,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@deepseek-ai/dsh-cua-bundle',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -171,7 +171,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -185,7 +185,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@deepseek-ai/dsh-subagent-claude-code',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.1',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -199,7 +199,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@goodandready/dsh-ollama-cloud-provider',
-    version: '0.1.42',
+    version: '0.1.43',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -227,7 +227,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@linxin666/dsh-client-ui-task-board',
-    version: '0.4.22',
+    version: '0.4.26',
     category: 'upstream',
     source: 'npm',
     license: 'Apache-2.0',
@@ -241,7 +241,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: '@nanmicoder/dsh-agent-teams',
-    version: '0.1.31',
+    version: '0.1.34',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -255,7 +255,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: 'ds-harness-remote',
-    version: '0.6.8',
+    version: '0.6.11',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -269,7 +269,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: 'dsh-better-sidebar',
-    version: '0.33.0',
+    version: '0.35.1',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -283,7 +283,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: 'dsh-chat-import',
-    version: '0.26.9',
+    version: '0.26.10',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -297,7 +297,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
   },
   {
     name: 'dsh-deja',
-    version: '0.25.2',
+    version: '0.25.6',
     category: 'upstream',
     source: 'npm',
     license: 'MIT',
@@ -309,6 +309,19 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
       'Copyright (c) 2026 Vladislav Shulcz（MIT License）。为 DSH 提供跨会话结构化记忆检索能力。',
     upstreamNoticeEn:
       'Copyright (c) 2026 Vladislav Shulcz (MIT License). Provides structured cross-session memory retrieval for DSH.',
+  },
+  {
+    name: 'dsh-slack',
+    version: '0.7.1',
+    category: 'upstream',
+    source: 'npm',
+    license: 'MIT',
+    upstreamOwner: 'STARDUSTLC666',
+    upstreamRepository: 'https://github.com/STARDUSTLC666/dsh-slack',
+    upstreamNoticeZh:
+      'Copyright (c) 2026 STARDUSTLC666（MIT License）。提供 Slack Socket Mode 双向收件箱、原生 Markdown 通知、线程协同与健康诊断能力。',
+    upstreamNoticeEn:
+      'Copyright (c) 2026 STARDUSTLC666 (MIT License). Provides Slack Socket Mode inbox, native Markdown notifications, thread replies, and health diagnostics.',
   },
 
   // ── 3. XWorkmate Distro & First-Party Plugins (9) ───────────────────────────
@@ -360,7 +373,7 @@ export const DISTRO_PLUGIN_ATTRIBUTIONS: readonly DistroPluginAttribution[] = Ob
     upstreamOwner: 'ai-workspace-lab / DeepSeek',
     upstreamRepository: 'https://github.com/ai-workspace-lab/deepseek-harness',
     upstreamNoticeZh:
-      'MIT License。组合打包上游 DeepSeek Harness（Copyright (c) 2026 DeepSeek，MIT）的 browser-use、Playwright MCP 与 Chrome DevTools MCP 0.2.2-rc.5 组件。',
+      'MIT License。组合打包上游 DeepSeek Harness（Copyright (c) 2026 DeepSeek，MIT）的 browser-use、Playwright MCP 与 Chrome DevTools MCP 0.3.0-rc.1 组件。',
     upstreamNoticeEn:
       'MIT License. XWorkmate bundle overlay composing upstream DeepSeek Harness (Copyright (c) 2026 DeepSeek, MIT) browser-use, Playwright MCP, and Chrome DevTools MCP packages.',
   },

@@ -38,6 +38,14 @@ export {
   qualifyConnectorToolName,
   registerMcpToolsOnRegistry,
 } from './mcp-bridge.ts'
+export {
+  exportCustomConnectorsJson,
+  parseMcpJsonImport,
+  slugifyMcpConnectorId,
+  type ParseMcpJsonResult,
+  type ParsedMcpImportItem,
+  type SkippedMcpImportItem,
+} from './mcp-json-import.ts'
 export { OAuthFlowManager } from './oauth.ts'
 export { probeConnector } from './probe.ts'
 export { applyRoutes } from './routes.ts'

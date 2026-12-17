@@ -71,7 +71,7 @@ function createFakeRuntime(rootDir) {
         name: 'xworkmate-distro-profile',
         private: true,
         dependencies: {
-          '@deepseek-ai/dsh': '0.2.2-rc.5',
+          '@deepseek-ai/dsh': '0.3.0-rc.1',
           '@ai-workspace-lab/xworkmate-ui': 'workspace:*',
           '@ai-workspace-lab/dsh-xworkmate-account': 'workspace:*',
         },
@@ -132,7 +132,7 @@ test('syncProfilePackageJson rewrites workspace:* specs to link:<realpath> on fr
     )
 
     const written = JSON.parse(readFileSync(targetPkgPath, 'utf8'))
-    assert.equal(written.dependencies['@deepseek-ai/dsh'], '0.2.2-rc.5')
+    assert.equal(written.dependencies['@deepseek-ai/dsh'], '0.3.0-rc.1')
     assert.equal(
       written.dependencies['@ai-workspace-lab/xworkmate-ui'],
       `link:${realpathSync(pkgBrandDir).replaceAll('\\', '/')}`,
@@ -168,7 +168,7 @@ test('syncProfilePackageJson preserves user plugins and refreshes bundled link p
           name: 'xworkmate-distro-profile',
           private: true,
           dependencies: {
-            '@deepseek-ai/dsh': '0.2.2-rc.5',
+            '@deepseek-ai/dsh': '0.3.0-rc.1',
             '@ai-workspace-lab/xworkmate-ui': 'workspace:*',
             '@ai-workspace-lab/dsh-xworkmate-account': 'link:/old/location/dsh-xworkmate-account',
             'dsh-mobile-plugin': '0.5.159',

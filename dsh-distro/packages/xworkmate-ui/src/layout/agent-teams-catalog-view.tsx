@@ -27,6 +27,8 @@ import {
   serializeScenarioTemplatesForExport,
   synthesizeScenarioTemplateFromMemory,
 } from './scenario-memory-synthesizer.js'
+import { ScenarioConfigDimensionsView } from './scenario-config-sections.js'
+import type { WebWorkspaceAppId } from './web-workspace-panel.js'
 
 const IMPORT_EXAMPLE_JSON = `{
   "id": "custom-release-audit",
@@ -36,7 +38,9 @@ const IMPORT_EXAMPLE_JSON = `{
   "deliverableZh": "发布就绪核验单 (Markdown)",
   "hasHumanGate": true,
   "roles": ["Inspector", "Verifier", "Gatekeeper"],
-  "recommendedPlugins": ["@nanmicoder/dsh-agent-teams"],
+  "recommendedPlugins": ["@nanmicoder/dsh-agent-teams", "dsh-slack"],
+  "requiredSkills": ["ci-cd-workflow-spec", "project-development-standard"],
+  "workspaces": [{ "id": "main-repo", "labelZh": "主工程仓", "pathHint": "xworkmate-app", "role": "primary", "readOnly": true }],
   "promptZh": "启动 3-Bot 发布核验流程：先只读核对变更与回滚策略，确认后等待人工放行。"
 }`
 
@@ -68,6 +72,7 @@ export interface AgentTeamScenarioDetailViewProps {
   readonly onPinToHome?: (template: AgentTeamScenarioTemplate) => void
   readonly onLaunchTemplate?: (template: AgentTeamScenarioTemplate) => void
   readonly onCopyPrompt?: (template: AgentTeamScenarioTemplate, prompt: string) => Promise<boolean> | boolean | void
+  readonly onOpenSidebarWebApp?: (appId: WebWorkspaceAppId, url?: string) => void
   readonly statusCardsSlot?: ReactNode
   readonly liveSectionSlot?: ReactNode
   readonly detailSlot?: ReactNode
@@ -97,6 +102,7 @@ export function AgentTeamScenarioDetailView({
   onPinToHome,
   onLaunchTemplate,
   onCopyPrompt,
+  onOpenSidebarWebApp,
   statusCardsSlot,
   liveSectionSlot,
   detailSlot,
@@ -237,7 +243,7 @@ export function AgentTeamScenarioDetailView({
 
         {template.recommendedPlugins.length > 0 && (
           <div className="xw-detail-block">
-            <div className="xw-detail-label">{isZh ? '联动能力与推荐插件' : 'Recommended Plugins'}</div>
+            <div className="xw-detail-label">{isZh ? '依赖插件' : 'Required Plugins'}</div>
             <div className="xw-scenario-plugins" data-xw-scenario-plugins={template.id}>
               {template.recommendedPlugins.map((plugin) => (
                 <span
@@ -250,6 +256,45 @@ export function AgentTeamScenarioDetailView({
             </div>
           </div>
         )}
+
+        {(template.requiredSkills?.length ?? 0) > 0 && (
+          <div className="xw-detail-block">
+            <div className="xw-detail-label">{isZh ? '依赖 Skills' : 'Required Skills'}</div>
+            <div className="xw-scenario-skills" data-xw-scenario-skills={template.id}>
+              {template.requiredSkills!.map((skill) => (
+                <span
+                  key={skill.id}
+                  className={`xw-scenario-skill-chip${skill.required ? ' is-required' : ''}`}
+                >
+                  {skill.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(template.workspaces?.length ?? 0) > 0 && (
+          <div className="xw-detail-block">
+            <div className="xw-detail-label">{isZh ? '绑定工作空间' : 'Workspaces'}</div>
+            <div className="xw-scenario-workspaces" data-xw-scenario-workspaces={template.id}>
+              {template.workspaces!.map((ws) => (
+                <span key={ws.id} className="xw-scenario-workspace-chip">
+                  <span>{isZh ? ws.labelZh : ws.labelEn}</span>
+                  <span className="xw-scenario-workspace-meta">
+                    {ws.pathHint}
+                    {ws.readOnly ? (isZh ? ' · 只读' : ' · ro') : ws.role === 'worktree' ? ' · worktree' : ''}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <ScenarioConfigDimensionsView
+          template={template}
+          locale={locale}
+          onOpenSidebarWebApp={onOpenSidebarWebApp}
+        />
 
         <div className="xw-detail-block">
           <div className="xw-detail-label">{isZh ? '可执行提示词（C+V）' : 'Executable Prompt'}</div>
@@ -548,7 +593,7 @@ export function AgentTeamsCatalogSection({
           className="xw-catalog-search"
           data-xw-scenario-search="true"
           value={query}
-          placeholder={isZh ? '搜索场景、交付物或推荐插件…' : 'Search templates, deliverables, plugins…'}
+          placeholder={isZh ? '搜索场景、插件、Skills 或工作空间…' : 'Search scenarios, plugins, skills, workspaces…'}
           aria-label={isZh ? '搜索场景模板' : 'Search scenario templates'}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -822,8 +867,8 @@ export function AgentTeamsCatalogSection({
                     <h4 className="xw-scenario-title">{title}</h4>
                     <div className="xw-scenario-resting-caption">
                       {isZh
-                        ? `${template.roles.length} 角色协同 · 悬停预览 / 点击进入详情`
-                        : `${template.roles.length} roles · Hover preview / Click for details`}
+                        ? `${template.roles.length} 角色 · ${template.recommendedPlugins.length} 插件 · ${template.requiredSkills?.length ?? 0} Skills · ${template.workspaces?.length ?? 0} 工作空间`
+                        : `${template.roles.length} roles · ${template.recommendedPlugins.length} plugins · ${template.requiredSkills?.length ?? 0} skills · ${template.workspaces?.length ?? 0} workspaces`}
                     </div>
                   </div>
                 </div>
@@ -856,6 +901,54 @@ export function AgentTeamsCatalogSection({
                           className={`xw-scenario-plugin-chip${plugin.required ? ' is-required' : ''}`}
                         >
                           {plugin.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {(template.requiredSkills?.length ?? 0) > 0 && (
+                    <div className="xw-scenario-skills" data-xw-scenario-skills={template.id}>
+                      {template.requiredSkills!.map((skill) => (
+                        <span
+                          key={skill.id}
+                          className={`xw-scenario-skill-chip${skill.required ? ' is-required' : ''}`}
+                        >
+                          {skill.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {(template.workspaces?.length ?? 0) > 0 && (
+                    <div className="xw-scenario-workspaces" data-xw-scenario-workspaces={template.id}>
+                      {template.workspaces!.map((ws) => (
+                        <span key={ws.id} className="xw-scenario-workspace-chip">
+                          <span>{isZh ? ws.labelZh : ws.labelEn}</span>
+                          <span className="xw-scenario-workspace-meta">{ws.pathHint}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {(template.mcpServices?.length ?? 0) > 0 && (
+                    <div className="xw-scenario-mcps" data-xw-scenario-mcps={template.id}>
+                      {template.mcpServices!.map((mcp) => (
+                        <span
+                          key={mcp.id}
+                          className={`xw-scenario-mcp-chip${mcp.required ? ' is-required' : ''}`}
+                        >
+                          {mcp.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {(template.messageChannels?.length ?? 0) > 0 && (
+                    <div className="xw-scenario-channels" data-xw-scenario-channels={template.id}>
+                      {template.messageChannels!.map((ch) => (
+                        <span key={ch.id} className="xw-scenario-channel-chip">
+                          {ch.target}
+                          {ch.botIdentity ? ` · ${ch.botIdentity}` : ''}
                         </span>
                       ))}
                     </div>
